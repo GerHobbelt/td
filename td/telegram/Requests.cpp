@@ -2529,6 +2529,13 @@ void Requests::on_request(uint64 id, td_api::searchUserByToken &request) {
   td_->account_manager_->import_contact_token(std::move(request.token_), std::move(promise));
 }
 
+void Requests::on_request(uint64 id, td_api::applyUnpaidMessagesToken &request) {
+  CHECK_IS_USER();
+  CLEAN_INPUT_STRING(request.token_);
+  CREATE_OK_REQUEST_PROMISE();
+  td_->account_manager_->apply_unpaid_messages_token(UserId(request.user_id_), request.token_, std::move(promise));
+}
+
 void Requests::on_request(uint64 id, const td_api::getActiveSessions &request) {
   CHECK_IS_USER();
   CREATE_REQUEST_PROMISE();
@@ -9009,6 +9016,30 @@ void Requests::on_request(uint64 id, td_api::getUpgradedGiftWithdrawalUrl &reque
                                                         std::move(promise));
 }
 
+void Requests::on_request(uint64 id, const td_api::withdrawUpgradedGift &request) {
+  CHECK_IS_USER();
+  CREATE_OK_REQUEST_PROMISE();
+  td_->star_gift_manager_->withdraw_star_gift(StarGiftId(request.received_gift_id_), request.keep_on_profile_,
+                                              std::move(promise));
+}
+
+void Requests::on_request(uint64 id, td_api::getUpgradedGiftDepositInfo &request) {
+  CHECK_IS_USER();
+  CLEAN_INPUT_STRING(request.name_);
+  CREATE_REQUEST_PROMISE();
+  TRY_RESULT_PROMISE(promise, owner_dialog_id, get_message_sender_dialog_id(td_, request.owner_id_, true, false));
+  td_->star_gift_manager_->get_upgraded_gift_deposit_info(owner_dialog_id, request.name_, request.hide_sender_,
+                                                          std::move(promise));
+}
+
+void Requests::on_request(uint64 id, td_api::displayUpgradedGift &request) {
+  CHECK_IS_USER();
+  CLEAN_INPUT_STRING(request.name_);
+  CREATE_OK_REQUEST_PROMISE();
+  TRY_RESULT_PROMISE(promise, owner_dialog_id, get_message_sender_dialog_id(td_, request.owner_id_, true, true));
+  td_->star_gift_manager_->display_upgraded_gift(owner_dialog_id, request.name_, std::move(promise));
+}
+
 void Requests::on_request(uint64 id, const td_api::getUpgradedGiftsPromotionalAnimation &request) {
   CHECK_IS_USER();
   CREATE_REQUEST_PROMISE();
@@ -9289,6 +9320,19 @@ void Requests::on_request(uint64 id, const td_api::resetInstalledBackgrounds &re
   CHECK_IS_USER();
   CREATE_OK_REQUEST_PROMISE();
   td_->background_manager_->reset_backgrounds(std::move(promise));
+}
+
+void Requests::on_request(uint64 id, const td_api::getProfileShareThemeBackdrops &request) {
+  CHECK_IS_USER();
+  CREATE_REQUEST_PROMISE();
+  td_->theme_manager_->get_profile_share_theme_backdrops(std::move(promise));
+}
+
+void Requests::on_request(uint64 id, td_api::setProfileShareTheme &request) {
+  CHECK_IS_USER();
+  CREATE_OK_REQUEST_PROMISE();
+  td_->theme_manager_->set_profile_share_theme(DialogId(request.chat_id_), std::move(request.theme_),
+                                               std::move(promise));
 }
 
 void Requests::on_request(uint64 id, td_api::getRecentlyVisitedTMeUrls &request) {

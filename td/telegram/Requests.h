@@ -230,6 +230,8 @@ class Requests {
 
   void on_request(uint64 id, td_api::searchUserByToken &request);
 
+  void on_request(uint64 id, td_api::applyUnpaidMessagesToken &request);
+
   void on_request(uint64 id, const td_api::getActiveSessions &request);
 
   void on_request(uint64 id, const td_api::terminateSession &request);
@@ -1974,6 +1976,12 @@ class Requests {
 
   void on_request(uint64 id, td_api::getUpgradedGiftWithdrawalUrl &request);
 
+  void on_request(uint64 id, const td_api::withdrawUpgradedGift &request);
+
+  void on_request(uint64 id, td_api::getUpgradedGiftDepositInfo &request);
+
+  void on_request(uint64 id, td_api::displayUpgradedGift &request);
+
   void on_request(uint64 id, const td_api::getUpgradedGiftsPromotionalAnimation &request);
 
   void on_request(uint64 id, td_api::setGiftResalePrice &request);
@@ -2039,6 +2047,10 @@ class Requests {
   void on_request(uint64 id, const td_api::removeInstalledBackground &request);
 
   void on_request(uint64 id, const td_api::resetInstalledBackgrounds &request);
+
+  void on_request(uint64 id, const td_api::getProfileShareThemeBackdrops &request);
+
+  void on_request(uint64 id, td_api::setProfileShareTheme &request);
 
   void on_request(uint64 id, td_api::getRecentlyVisitedTMeUrls &request);
 

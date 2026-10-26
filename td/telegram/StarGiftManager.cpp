@@ -32,6 +32,7 @@
 #include "td/telegram/StateManager.h"
 #include "td/telegram/Td.h"
 #include "td/telegram/telegram_api.h"
+#include "td/telegram/TempPasswordState.h"
 #include "td/telegram/UpdatesManager.h"
 #include "td/telegram/UserManager.h"
 #include "td/telegram/UserStarGift.h"
@@ -1954,6 +1955,96 @@ class GetStarGiftWithdrawalUrlQuery final : public Td::ResultHandler {
   }
 };
 
+class DepositStarGiftQuery final : public Td::ResultHandler {
+  Promise<td_api::object_ptr<td_api::upgradedGiftDepositInfo>> promise_;
+
+ public:
+  explicit DepositStarGiftQuery(Promise<td_api::object_ptr<td_api::upgradedGiftDepositInfo>> &&promise)
+      : promise_(std::move(promise)) {
+  }
+
+  void send(telegram_api::object_ptr<telegram_api::InputPeer> &&input_peer, const string &name, bool hide_sender) {
+    send_query(G()->net_query_creator().create(
+        telegram_api::payments_depositStarGift(0, hide_sender, std::move(input_peer), name)));
+  }
+
+  void on_result(BufferSlice packet) final {
+    auto result_ptr = fetch_result<telegram_api::payments_depositStarGift>(packet);
+    if (result_ptr.is_error()) {
+      return on_error(result_ptr.move_as_error());
+    }
+
+    auto ptr = result_ptr.move_as_ok();
+    LOG(INFO) << "Receive result for DepositStarGiftQuery: " << to_string(ptr);
+    promise_.set_value(td_api::make_object<td_api::upgradedGiftDepositInfo>(
+        std::move(ptr->nft_address_), ptr->payload_.as_slice().str(), ptr->amount_));
+  }
+
+  void on_error(Status status) final {
+    promise_.set_error(std::move(status));
+  }
+};
+
+class DisplayStarGiftQuery final : public Td::ResultHandler {
+  Promise<Unit> promise_;
+
+ public:
+  explicit DisplayStarGiftQuery(Promise<Unit> &&promise) : promise_(std::move(promise)) {
+  }
+
+  void send(telegram_api::object_ptr<telegram_api::InputPeer> &&input_peer, const string &name) {
+    send_query(G()->net_query_creator().create(telegram_api::payments_displayStarGift(0, std::move(input_peer), name)));
+  }
+
+  void on_result(BufferSlice packet) final {
+    auto result_ptr = fetch_result<telegram_api::payments_displayStarGift>(packet);
+    if (result_ptr.is_error()) {
+      return on_error(result_ptr.move_as_error());
+    }
+
+    promise_.set_value(Unit());
+  }
+
+  void on_error(Status status) final {
+    promise_.set_error(std::move(status));
+  }
+};
+
+class WithdrawStarGiftQuery final : public Td::ResultHandler {
+  Promise<Unit> promise_;
+
+ public:
+  explicit WithdrawStarGiftQuery(Promise<Unit> &&promise) : promise_(std::move(promise)) {
+  }
+
+  void send(StarGiftId star_gift_id, bool keep_on_profile, const string &temp_password) {
+    auto input_gift = star_gift_id.get_input_saved_star_gift(td_);
+    if (input_gift == nullptr) {
+      return on_error(Status::Error(400, "Gift not found"));
+    }
+
+    send_query(G()->net_query_creator().create(telegram_api::payments_withdrawStarGift(
+        0, keep_on_profile, std::move(input_gift), BufferSlice(temp_password))));
+  }
+
+  void on_result(BufferSlice packet) final {
+    auto result_ptr = fetch_result<telegram_api::payments_withdrawStarGift>(packet);
+    if (result_ptr.is_error()) {
+      return on_error(result_ptr.move_as_error());
+    }
+
+    bool result = result_ptr.move_as_ok();
+    if (!result) {
+      return on_error(Status::Error(500, "Internal Server Error: failed to withdraw the gift"));
+    }
+    promise_.set_value(Unit());
+  }
+
+  void on_error(Status status) final {
+    promise_.set_error(std::move(status));
+  }
+};
+
 class UpdateStarGiftPriceQuery final : public Td::ResultHandler {
   Promise<Unit> promise_;
 
@@ -3192,6 +3283,45 @@ void StarGiftManager::send_get_star_gift_withdrawal_url_query(
 
   td_->create_handler<GetStarGiftWithdrawalUrlQuery>(std::move(promise))
       ->send(star_gift_id, std::move(input_check_password));
+}
+
+void StarGiftManager::get_upgraded_gift_deposit_info(
+    DialogId owner_dialog_id, const string &name, bool hide_sender,
+    Promise<td_api::object_ptr<td_api::upgradedGiftDepositInfo>> &&promise) {
+  auto input_peer = td_->dialog_manager_->get_input_peer(owner_dialog_id, AccessRights::Read);
+  if (input_peer == nullptr) {
+    return promise.set_error(400, "Have no access to the new gift owner");
+  }
+  if (name.empty()) {
+    return promise.set_error(400, "Invalid gift name specified");
+  }
+  td_->create_handler<DepositStarGiftQuery>(std::move(promise))->send(std::move(input_peer), name, hide_sender);
+}
+
+void StarGiftManager::display_upgraded_gift(DialogId owner_dialog_id, const string &name, Promise<Unit> &&promise) {
+  telegram_api::object_ptr<telegram_api::InputPeer> input_peer;
+  if (owner_dialog_id.is_valid()) {
+    TRY_STATUS_PROMISE(promise, td_->dialog_manager_->check_dialog_access(owner_dialog_id, false, AccessRights::Write,
+                                                                          "display_upgraded_gift"));
+    input_peer = td_->dialog_manager_->get_input_peer(owner_dialog_id, AccessRights::Write);
+    CHECK(input_peer != nullptr);
+  }
+  if (name.empty()) {
+    return promise.set_error(400, "Invalid gift name specified");
+  }
+  td_->create_handler<DisplayStarGiftQuery>(std::move(promise))->send(std::move(input_peer), name);
+}
+
+void StarGiftManager::withdraw_star_gift(StarGiftId star_gift_id, bool keep_on_profile, Promise<Unit> &&promise) {
+  if (!star_gift_id.is_valid()) {
+    return promise.set_error(400, "Invalid gift identifier specified");
+  }
+  auto temp_password_state = PasswordManager::get_temp_password_state_sync();
+  if (!temp_password_state.has_temp_password) {
+    return promise.set_error(400, "Temporary password required to withdraw the gift");
+  }
+  td_->create_handler<WithdrawStarGiftQuery>(std::move(promise))
+      ->send(star_gift_id, keep_on_profile, temp_password_state.temp_password);
 }
 
 void StarGiftManager::set_star_gift_price(StarGiftId star_gift_id, StarGiftResalePrice price, Promise<Unit> &&promise) {

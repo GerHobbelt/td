@@ -276,7 +276,9 @@ passwordState has_password:Bool password_hint:string has_recovery_email_address:
 recoveryEmailAddress recovery_email_address:string = RecoveryEmailAddress;
 
 
-//@description Returns information about the availability of a temporary password, which can be used for payments @has_password True, if a temporary password is available @valid_for Time left before the temporary password expires, in seconds
+//@description Returns information about the availability of a temporary password, which can be used for payments and withdrawal of upgraded gifts
+//@has_password True, if a temporary password is available
+//@valid_for Time left before the temporary password expires, in seconds
 temporaryPasswordState has_password:Bool valid_for:int32 = TemporaryPasswordState;
 
 
@@ -1657,6 +1659,13 @@ upgradedGift id:int64 regular_gift_id:int64 publisher_chat_id:int53 title:string
 //@fragment_url The HTTPS link to the Fragment for the gift; may be empty if there are no such gifts being sold on Fragment
 upgradedGiftValueInfo currency:string value:int53 is_value_average:Bool initial_sale_date:int32 initial_sale_star_count:int53 initial_sale_price:int53 last_sale_date:int32 last_sale_price:int53 is_last_sale_on_fragment:Bool minimum_price:int53 average_sale_price:int53 telegram_listed_gift_count:int32 fragment_listed_gift_count:int32 fragment_url:string = UpgradedGiftValueInfo;
 
+//@description Contains information needed to deposit an upgraded gift from the TON wallet of the current user to a Telegram account.
+//-The gift must be transferred by an internal message from the wallet to nft_address with gram_amount attached and with payload as the message body
+//@nft_address Address in TON blockchain to which the message must be sent
+//@payload Body of the NFT transfer message
+//@gram_amount The amount of nanograms that must be attached to the message to cover fees; excess amount will be returned to the wallet
+upgradedGiftDepositInfo nft_address:string payload:bytes gram_amount:int53 = UpgradedGiftDepositInfo;
+
 //@description Contains result of gift upgrading
 //@gift The upgraded gift
 //@received_gift_id Unique identifier of the received gift for the current user
@@ -2839,7 +2848,6 @@ chatAdministrators administrators:vector<chatAdministrator> = ChatAdministrators
 //@is_member True, if the user is a member of the chat
 chatMemberStatusCreator is_anonymous:Bool is_member:Bool = ChatMemberStatus;
 
-
 //@description The user is a member of the chat and has some additional privileges. In basic groups, administrators have all applicable rights.
 //-In supergroups and channels, any subset of the rights can be chosen for an administrator
 //@can_be_edited True, if the current user can edit the administrator privileges for the called user
@@ -3393,15 +3401,22 @@ messageSendingStateFailed error:error can_retry:Bool need_another_sender:Bool ne
 
 
 //@description Describes manually or automatically chosen quote from another message
-//@text Text of the quote. Only Bold, Italic, Underline, Strikethrough, Spoiler, CustomEmoji, and DateTime entities can be present in the text
+//@text Text of the quote. Only Bold, Italic, Underline, Strikethrough, Spoiler, CustomEmoji, and DateTime entities can be present in the text.
+//-May be empty if the quote was chosen from a rich message
+//@rich_texts Rich text of the quote if it was chosen from a rich message; empty if the quote wasn't chosen from a rich message
 //@position Approximate quote position in the original message in UTF-16 code units as specified by the message sender
 //@is_manual True, if the quote was manually chosen by the message sender
-textQuote text:formattedText position:int32 is_manual:Bool = TextQuote;
+textQuote text:formattedText rich_texts:vector<RichText> position:int32 is_manual:Bool = TextQuote;
 
 //@description Describes manually chosen quote from another message
-//@text Text of the quote; 0-getOption("message_reply_quote_length_max") characters. Only Bold, Italic, Underline, Strikethrough, Spoiler, CustomEmoji, and DateTime entities are allowed to be kept and must be kept in the quote
-//@position Quote position in the original message in UTF-16 code units
-inputTextQuote text:formattedText position:int32 = InputTextQuote;
+//@text Text of the quote; 0-getOption("message_reply_quote_length_max") characters. Only Bold, Italic, Underline, Strikethrough, Spoiler, CustomEmoji, and DateTime entities are allowed to be kept and must be kept in the quote.
+//-Ignored if rich_texts are non-empty
+//@rich_texts Quote from a rich message; pass an empty array if the quote isn't chosen from a rich message. Must contain one element for each quoted text of the message in the order of their appearance.
+//-The first and the last elements can contain only a part of the corresponding text; all other elements must contain the whole text. Formatting of the quoted parts must be kept.
+//-Mathematical expressions must be quoted entirely. Buttons in pageBlockButtonRow, anchors and dividers can't be quoted.
+//-There can be up to 32 quoted texts with total length up to getOption("message_reply_quote_length_max") characters
+//@position Quote position in the original message in UTF-16 code units. For quotes from rich messages, position in the text formed by joining plain texts of all quoted texts of the message, separated by line feeds
+inputTextQuote text:formattedText rich_texts:vector<RichText> position:int32 = InputTextQuote;
 
 
 //@class MessageReplyTo @description Contains information about the message or the story a message is replying to
@@ -4373,6 +4388,52 @@ builtInThemeArctic = BuiltInTheme;
 //@has_outgoing_message_accent_color True, if there is chosen accent color for outgoing messages; otherwise, the color must be deduced from other theme settings
 //@outgoing_message_accent_color Accent color of outgoing messages in ARGB format; must be ignored if has_outgoing_message_accent_color is false
 themeSettings base_theme:BuiltInTheme accent_color:int32 background:background outgoing_message_fill:BackgroundFill animate_outgoing_message_fill:Bool has_outgoing_message_accent_color:Bool outgoing_message_accent_color:int32 = ThemeSettings;
+
+
+//@description Describes a backdrop, which can be used as a theme of the screen for sharing a link to a user or a chat
+//@id Unique identifier of the backdrop
+//@name Name of the backdrop
+//@colors Colors of the backdrop
+profileShareThemeBackdrop id:int32 name:string colors:upgradedGiftBackdropColors = ProfileShareThemeBackdrop;
+
+//@description Contains a list of backdrops, which can be used as a theme of the screen for sharing a link to a user or a chat @backdrops The list of backdrops
+profileShareThemeBackdrops backdrops:vector<profileShareThemeBackdrop> = ProfileShareThemeBackdrops;
+
+
+//@class EmojiType @description Describes an emoji
+
+//@description A regular emoji @emoji Text representation of the emoji
+emojiTypeRegular emoji:string = EmojiType;
+
+//@description A custom emoji @custom_emoji_id Identifier of the custom emoji
+emojiTypeCustom custom_emoji_id:int64 = EmojiType;
+
+
+//@class ProfileShareTheme @description Describes a theme of the screen for sharing a link to a user or a chat
+
+//@description The default theme
+profileShareThemeDefault = ProfileShareTheme;
+
+//@description A theme with emoji placed on a background
+//@emojis The emoji; 0-6 regular or custom emoji. If empty, then use_default_background is false
+//@use_default_background True, if the default background is used; otherwise, the backdrop with identifier background_backdrop_id is used as background
+//@background_backdrop_id Identifier of the backdrop used as background; must be ignored if use_default_background is true. Use getProfileShareThemeBackdrops to get details about the backdrop
+profileShareThemeEmoji emojis:vector<EmojiType> use_default_background:Bool background_backdrop_id:int32 = ProfileShareTheme;
+
+//@description A theme based on an upgraded gift owned by the user or the chat @gift The upgraded gift
+profileShareThemeUpgradedGift gift:upgradedGift = ProfileShareTheme;
+
+
+//@class InputProfileShareTheme @description Describes a theme of the screen for sharing a link to a user or a chat to be set
+
+//@description A theme with emoji placed on a background
+//@emojis The emoji; 0-6 regular or custom emoji. If empty, then use_default_background must be false
+//@use_default_background Pass true to use the default background; otherwise, the backdrop with identifier background_backdrop_id will be used as background
+//@background_backdrop_id Identifier of the backdrop to be used as background; ignored if use_default_background is true. Use getProfileShareThemeBackdrops to get the list of available backdrops
+inputProfileShareThemeEmoji emojis:vector<EmojiType> use_default_background:Bool background_backdrop_id:int32 = InputProfileShareTheme;
+
+//@description A theme based on an upgraded gift @received_gift_id Identifier of the upgraded gift, which is owned by the user or the chat, for which the theme is set
+inputProfileShareThemeUpgradedGift received_gift_id:string = InputProfileShareTheme;
 
 
 //@description Represents a button inside a rich message
@@ -9953,7 +10014,9 @@ internalLinkTypeProxy proxy:proxy = InternalLinkType;
 //@chat_username Username of the chat
 //@draft_text Draft text for message to send in the chat
 //@open_profile True, if chat profile information screen must be opened; otherwise, the chat itself must be opened
-internalLinkTypePublicChat chat_username:string draft_text:string open_profile:Bool = InternalLinkType;
+//@unpaid_messages_token Token, which allows the current user to send unpaid messages to the user; may be empty if none.
+//-If the token isn't empty and the chat is a private chat with a regular user, then call applyUnpaidMessagesToken with the user and the token
+internalLinkTypePublicChat chat_username:string draft_text:string open_profile:Bool unpaid_messages_token:string = InternalLinkType;
 
 //@description The link can be used to login the current user on another device, but it must be scanned from QR-code using in-app camera. An alert similar to
 //-"This code can be used to allow someone to log in to your Telegram account. To confirm Telegram login, please go to Settings > Devices > Scan QR and scan the code" needs to be shown
@@ -10034,12 +10097,16 @@ internalLinkTypeUpgradedGift name:string = InternalLinkType;
 //@phone_number Phone number of the user
 //@draft_text Draft text for message to send in the chat
 //@open_profile True, if user's profile information screen must be opened; otherwise, the chat itself must be opened
-internalLinkTypeUserPhoneNumber phone_number:string draft_text:string open_profile:Bool = InternalLinkType;
+//@unpaid_messages_token Token, which allows the current user to send unpaid messages to the user; may be empty if none.
+//-If the token isn't empty and the user is found, then call applyUnpaidMessagesToken with the user and the token
+internalLinkTypeUserPhoneNumber phone_number:string draft_text:string open_profile:Bool unpaid_messages_token:string = InternalLinkType;
 
 //@description The link is a link to a user by a temporary token. Call searchUserByToken with the given token to process the link.
 //-If the user is found, then call createPrivateChat and open the chat
 //@token The token
-internalLinkTypeUserToken token:string = InternalLinkType;
+//@unpaid_messages_token Token, which allows the current user to send unpaid messages to the user; may be empty if none.
+//-If the token isn't empty and the user is found, then call applyUnpaidMessagesToken with the user and the token
+internalLinkTypeUserToken token:string unpaid_messages_token:string = InternalLinkType;
 
 //@description The link is a link to a video chat. Call searchPublicChat with the given chat username, and then joinVideoChat with the given invite hash to process the link
 //@chat_username Username of the chat with the video chat
@@ -11900,7 +11967,9 @@ resetPassword = ResetPasswordResult;
 //@description Cancels reset of 2-step verification password. The method can be called if passwordState.pending_reset_date > 0
 cancelPasswordReset = Ok;
 
-//@description Creates a new temporary password for processing payments @password The 2-step verification password of the current user @valid_for Time during which the temporary password will be valid, in seconds; must be between 60 and 86400
+//@description Creates a new temporary password for processing payments and withdrawal of upgraded gifts
+//@password The 2-step verification password of the current user
+//@valid_for Time during which the temporary password will be valid, in seconds; must be between 60 and 86400
 createTemporaryPassword password:string valid_for:int32 = TemporaryPasswordState;
 
 //@description Returns information about the current temporary password
@@ -15367,6 +15436,13 @@ getUserLink = UserLink;
 //@description Searches a user by a token from the user's link @token Token to search for
 searchUserByToken token:string = User;
 
+//@description Allows the current user to send unpaid messages to the given user, which requires payment for incoming messages, using a token from an internal link
+//-of the type internalLinkTypePublicChat, internalLinkTypeUserPhoneNumber, or internalLinkTypeUserToken. The first message sent to the user will be preceded by a messageUnpaidMessagesAllowedByLink message.
+//-Repeated calls and calls for the current user have no effect
+//@user_id Identifier of the user
+//@token Token from the link
+applyUnpaidMessagesToken user_id:int53 token:string = Ok;
+
 
 //@description Sets the list of commands supported by the bot for the given user scope and language; for bots only
 //@scope The scope to which the commands are relevant; pass null to change commands in the default bot command scope
@@ -15898,6 +15974,25 @@ getUpgradedGiftValueInfo name:string = UpgradedGiftValueInfo;
 //@password The 2-step verification password of the current user
 getUpgradedGiftWithdrawalUrl received_gift_id:string password:string = HttpUrl;
 
+//@description Withdraws an upgraded gift to the TON blockchain as an NFT directly to the TON wallet of the current user, which is created automatically if the user has no wallet yet;
+//-requires owner privileges for gifts owned by a chat. The user must have a valid temporary password; see createTemporaryPassword.
+//-The gift will be received by the wallet in a few seconds after the request succeeds
+//@received_gift_id Identifier of the gift
+//@keep_on_profile Pass true to keep the gift displayed on the user's or the chat's profile page after withdrawal
+withdrawUpgradedGift received_gift_id:string keep_on_profile:Bool = Ok;
+
+//@description Returns information needed to deposit an upgraded gift from the TON wallet of the current user to a Telegram account. Use sendTonWalletTransfer to complete transfer of the gift.
+//-The gift will be received by the new owner with a message about the gift after the transfer is confirmed in the blockchain
+//@owner_id Identifier of the user or the channel chat that will receive the gift
+//@name Unique name of the upgraded gift
+//@hide_sender Pass true to hide the sender of the gift in the message received by the new owner
+getUpgradedGiftDepositInfo owner_id:MessageSender name:string hide_sender:Bool = UpgradedGiftDepositInfo;
+
+//@description Shows an upgraded gift from the TON wallet of the current user on a profile page or hides it from all profile pages; the gift remains in the wallet
+//@owner_id Identifier of the current user or a channel chat owned by the current user on which profile page the gift will be shown; pass null to hide the gift from all profile pages
+//@name Unique name of the upgraded gift
+displayUpgradedGift owner_id:MessageSender name:string = Ok;
+
 //@description Returns promotional animation for upgraded gifts
 getUpgradedGiftsPromotionalAnimation = Animation;
 
@@ -16005,6 +16100,16 @@ removeInstalledBackground background_id:int64 = Ok;
 
 //@description Resets list of installed backgrounds to its default value
 resetInstalledBackgrounds = Ok;
+
+
+//@description Returns the list of backdrops, which can be used as a theme of the screen for sharing a link to a user or a chat
+getProfileShareThemeBackdrops = ProfileShareThemeBackdrops;
+
+//@description Changes the theme of the screen for sharing a link to the current user or a chat. The chat must have a username.
+//-Requires can_change_info administrator right in supergroups and channels
+//@chat_id Identifier of the chat with the current user, or identifier of a supergroup or a channel chat
+//@theme The new theme; pass null to use the default theme
+setProfileShareTheme chat_id:int53 theme:InputProfileShareTheme = Ok;
 
 
 //@description Returns information about the current localization target. This is an offline method if only_local is true. Can be called before authorization @only_local Pass true to get only locally available information without sending network requests
