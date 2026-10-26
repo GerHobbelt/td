@@ -65,12 +65,11 @@ class GetBotCallbackAnswerQuery final : public Td::ResultHandler {
       default:
         UNREACHABLE();
     }
-    int32 flags = 0;
     if (!is_game && data.empty()) {
       return on_error(Status::Error(400, "Payload data must be non-empty"));
     }
     auto net_query = G()->net_query_creator().create(telegram_api::messages_getBotCallbackAnswer(
-        flags, is_game, std::move(input_peer), message_id.get_server_message_id().get(), std::move(data),
+        0, is_game, std::move(input_peer), message_id.get_server_message_id().get(), std::move(data),
         std::move(password)));
     net_query->need_resend_on_503_ = false;
     send_query(std::move(net_query));
@@ -148,15 +147,8 @@ class SetBotCallbackAnswerQuery final : public Td::ResultHandler {
   }
 
   void send(int64 callback_query_id, const string &text, const string &url, bool show_alert, int32 cache_time) {
-    int32 flags = 0;
-    if (!text.empty()) {
-      flags |= telegram_api::messages_setBotCallbackAnswer::MESSAGE_MASK;
-    }
-    if (!url.empty()) {
-      flags |= telegram_api::messages_setBotCallbackAnswer::URL_MASK;
-    }
     send_query(G()->net_query_creator().create(
-        telegram_api::messages_setBotCallbackAnswer(flags, show_alert, callback_query_id, text, url, cache_time)));
+        telegram_api::messages_setBotCallbackAnswer(0, show_alert, callback_query_id, text, url, cache_time)));
   }
 
   void on_result(BufferSlice packet) final {

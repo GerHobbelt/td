@@ -1226,6 +1226,10 @@ class LinkManager::InternalLinkProxy final : public InternalLink {
           auto type_mtproto = static_cast<const td_api::proxyTypeMtproto *>(type);
           return td_api::make_object<td_api::proxyTypeMtproto>(type_mtproto->secret_);
         }
+        case td_api::proxyTypeWeb::ID: {
+          auto type_web = static_cast<const td_api::proxyTypeWeb *>(type);
+          return td_api::make_object<td_api::proxyTypeWeb>(type_web->path_, type_web->secret_);
+        }
         default:
           UNREACHABLE();
           return nullptr;
@@ -1862,17 +1866,17 @@ class RequestUrlAuthQuery final : public Td::ResultHandler {
 
   void send(string url, MessageFullId message_full_id, int32 button_id) {
     url_ = std::move(url);
-    int32 flags = 0;
     tl_object_ptr<telegram_api::InputPeer> input_peer;
+    string input_url;
     if (message_full_id.get_dialog_id().is_valid()) {
       dialog_id_ = message_full_id.get_dialog_id();
       input_peer = td_->dialog_manager_->get_input_peer(dialog_id_, AccessRights::Read);
       CHECK(input_peer != nullptr);
     } else {
-      flags |= telegram_api::messages_requestUrlAuth::URL_MASK;
+      input_url = url_;
     }
     send_query(G()->net_query_creator().create(telegram_api::messages_requestUrlAuth(
-        flags, std::move(input_peer), message_full_id.get_message_id().get_server_message_id().get(), button_id, url_,
+        0, std::move(input_peer), message_full_id.get_message_id().get_server_message_id().get(), button_id, input_url,
         string())));
   }
 
@@ -1937,12 +1941,8 @@ class RequestUrlOauthQuery final : public Td::ResultHandler {
 
   void send(string url, const string &in_app_origin) {
     url_ = std::move(url);
-    int32 flags = telegram_api::messages_requestUrlAuth::URL_MASK;
-    if (!in_app_origin.empty()) {
-      flags |= telegram_api::messages_requestUrlAuth::IN_APP_ORIGIN_MASK;
-    }
-    send_query(G()->net_query_creator().create(
-        telegram_api::messages_requestUrlAuth(flags, nullptr, 0, 0, url_, in_app_origin)));
+    send_query(
+        G()->net_query_creator().create(telegram_api::messages_requestUrlAuth(0, nullptr, 0, 0, url_, in_app_origin)));
   }
 
   void on_result(BufferSlice packet) final {
@@ -2033,22 +2033,19 @@ class AcceptUrlAuthQuery final : public Td::ResultHandler {
             bool allow_phone_number_access, const string &match_code,
             telegram_api::object_ptr<telegram_api::inputTonConnectOauthSession> session) {
     url_ = std::move(url);
-    int32 flags = 0;
     telegram_api::object_ptr<telegram_api::InputPeer> input_peer;
+    string input_url;
     if (message_full_id.get_dialog_id().is_valid()) {
       dialog_id_ = message_full_id.get_dialog_id();
       input_peer = td_->dialog_manager_->get_input_peer(dialog_id_, AccessRights::Read);
       CHECK(input_peer != nullptr);
     } else {
-      flags |= telegram_api::messages_acceptUrlAuth::URL_MASK;
+      input_url = url_;
     }
-    if (!match_code.empty()) {
-      flags |= telegram_api::messages_acceptUrlAuth::MATCH_CODE_MASK;
-    }
-    send_query(G()->net_query_creator().create(telegram_api::messages_acceptUrlAuth(
-        flags, allow_write_access, allow_phone_number_access, std::move(input_peer),
-        message_full_id.get_message_id().get_server_message_id().get(), button_id, url_, match_code,
-        std::move(session))));
+    send_query(G()->net_query_creator().create(
+        telegram_api::messages_acceptUrlAuth(0, allow_write_access, allow_phone_number_access, std::move(input_peer),
+                                             message_full_id.get_message_id().get_server_message_id().get(), button_id,
+                                             input_url, match_code, std::move(session))));
   }
 
   void on_result(BufferSlice packet) final {
@@ -2265,7 +2262,7 @@ LinkManager::LinkInfo LinkManager::get_link_info(Slice link) {
       static const FlatHashSet<Slice, SliceHash> disallowed_subdomains(
           {"addemoji",     "addlist", "addstickers", "addstyle", "addtheme", "auction", "auth", "boost", "call",
            "confirmphone", "contact", "giftcode",    "invoice",  "joinchat", "login",   "m",    "nft",   "proxy",
-           "setlanguage",  "share",   "socks",       "web",      "a",        "k",       "z"});
+           "setlanguage",  "share",   "socks",       "web",      "webproxy", "a",       "k",    "z"});
       if (is_valid_username(subdomain) && disallowed_subdomains.count(subdomain) == 0) {
         result.type_ = LinkType::TMe;
         result.query_ = PSTRING() << '/' << subdomain << http_url.query_;
@@ -2744,6 +2741,9 @@ unique_ptr<LinkManager::InternalLink> LinkManager::parse_tg_link_query(Slice que
     } else {
       return td::make_unique<InternalLinkProxy>(string(), 0, nullptr);
     }
+  } else if (path.size() == 1 && path[0] == "webproxy") {
+    // webproxy?server=<host>[%2F<path>]&secret=<secret>
+    return get_internal_link_web_proxy(url_query.get_arg("server"), url_query.get_arg("secret"));
   } else if (path.size() == 1 && path[0] == "privatepost") {
     // privatepost?channel=123456789&post=12345&single&thread=<thread_id>&comment=<message_id>&t=<media_timestamp>
     if (has_arg("channel") && has_arg("post")) {
@@ -3011,6 +3011,9 @@ unique_ptr<LinkManager::InternalLink> LinkManager::parse_t_me_link_query(Slice q
     } else {
       return td::make_unique<InternalLinkProxy>(string(), 0, nullptr);
     }
+  } else if (path[0] == "webproxy") {
+    // /webproxy?server=<host>[%2F<path>]&secret=<secret>
+    return get_internal_link_web_proxy(url_query.get_arg("server"), url_query.get_arg("secret"));
   } else if (path[0] == "bg") {
     if (path.size() >= 2 && !path[1].empty()) {
       // /bg/<hex_color>
@@ -3245,6 +3248,22 @@ unique_ptr<LinkManager::InternalLink> LinkManager::get_internal_link_message_dra
     }
   }
   return td::make_unique<InternalLinkMessageDraft>(std::move(full_text), contains_url);
+}
+
+unique_ptr<LinkManager::InternalLink> LinkManager::get_internal_link_web_proxy(Slice address, Slice secret) {
+  // a port parameter is ignored, because web proxies always use 443
+  auto r_address = Proxy::parse_web_proxy_address(address);
+  if (r_address.is_ok()) {
+    auto host = std::move(r_address.ok_ref().first);
+    auto path = std::move(r_address.ok_ref().second);
+    auto r_secret = Proxy::get_web_proxy_link_secret(secret, !path.empty());
+    if (r_secret.is_ok()) {
+      return td::make_unique<InternalLinkProxy>(
+          std::move(host), Proxy::WEB_PROXY_PORT,
+          td_api::make_object<td_api::proxyTypeWeb>(std::move(path), r_secret.ok().get_encoded_secret()));
+    }
+  }
+  return td::make_unique<InternalLinkProxy>(string(), 0, nullptr);
 }
 
 unique_ptr<LinkManager::InternalLink> LinkManager::get_internal_link_ton_connect(Slice query, bool check_path) {
@@ -4649,6 +4668,9 @@ void LinkManager::get_login_url(MessageFullId message_full_id, int64 button_id, 
 }
 
 void LinkManager::get_link_login_url(const string &url, bool allow_write_access, Promise<string> &&promise) {
+  if (url.empty()) {
+    return promise.set_error(400, "URL must be non-empty");
+  }
   td_->create_handler<AcceptUrlAuthQuery>(std::move(promise))
       ->send(url, MessageFullId(), 0, allow_write_access, false, string(), nullptr);
 }
@@ -4662,6 +4684,9 @@ void LinkManager::accept_oauth_request(const string &url, const string &match_co
                                        td_api::object_ptr<td_api::tonConnectConnectData> &&connect_data,
                                        Promise<string> &&promise) {
   telegram_api::object_ptr<telegram_api::inputTonConnectOauthSession> session;
+  if (url.empty()) {
+    return promise.set_error(400, "URL must be non-empty");
+  }
   if (connect_data != nullptr) {
     TRY_RESULT_PROMISE(promise, proof,
                        TonWalletOwnershipProof::get_ton_wallet_ownership_proof(std::move(connect_data->proof_)));
