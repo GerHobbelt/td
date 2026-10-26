@@ -1795,9 +1795,9 @@ class CliClient final : public Actor {
         if (area.empty()) {
           continue;
         }
-        auto position = td_api::make_object<td_api::storyAreaPosition>(Random::fast(1, 99), Random::fast(1, 99),
-                                                                       Random::fast(1, 99), Random::fast(1, 99),
-                                                                       Random::fast(0, 360), Random::fast(1, 19));
+        auto position =
+            td_api::make_object<td_api::areaPosition>(Random::fast(1, 99), Random::fast(1, 99), Random::fast(1, 99),
+                                                      Random::fast(1, 99), Random::fast(0, 360), Random::fast(1, 19));
         td_api::object_ptr<td_api::InputStoryAreaType> type;
         if (area == "l") {
           type = td_api::make_object<td_api::inputStoryAreaTypeLocation>(
@@ -8609,7 +8609,8 @@ class CliClient final : public Actor {
       string link;
       string match_code;
       get_args(args, link, match_code);
-      send_request(td_api::make_object<td_api::acceptOauthRequest>(link, match_code, op == "aorw", op == "aorp"));
+      send_request(
+          td_api::make_object<td_api::acceptOauthRequest>(link, match_code, op == "aorw", op == "aorp", nullptr));
     } else if (op == "dor") {
       const string &link = args;
       send_request(td_api::make_object<td_api::declineOauthRequest>(link));
@@ -8870,6 +8871,20 @@ class CliClient final : public Actor {
       string offset;
       get_args(args, limit, offset);
       send_request(td_api::make_object<td_api::getTonWalletNfts>(offset, as_limit(limit)));
+    } else if (op == "stwcs") {
+      string nft_addresses;
+      string background_nft_address;
+      get_args(args, nft_addresses, background_nft_address);
+      send_request(td_api::make_object<td_api::setTonWalletCardStickers>(
+          transform(autosplit_str(nft_addresses),
+                    [](const string &nft_address) {
+                      return td_api::make_object<td_api::inputTonWalletCardSticker>(
+                          td_api::make_object<td_api::areaPosition>(Random::fast(10, 90), Random::fast(10, 90),
+                                                                    Random::fast(5, 20), Random::fast(5, 20),
+                                                                    Random::fast(0, 360), 0.0),
+                          nft_address);
+                    }),
+          background_nft_address));
     } else if (op == "gtcs") {
       send_request(td_api::make_object<td_api::getTonConnectSessions>());
     } else if (op == "ctwcs") {

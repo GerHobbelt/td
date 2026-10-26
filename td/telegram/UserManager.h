@@ -76,6 +76,7 @@ class EmojiStatus;
 class PeerColorCollectible;
 class StarRating;
 class Td;
+class TonWalletCard;
 
 class UserManager final : public Actor {
  public:
@@ -212,6 +213,8 @@ class UserManager final : public Actor {
   void on_update_freeze_state(int32 freeze_since_date, int32 freeze_until_date, string freeze_appeal_url);
 
   void invalidate_user_full(UserId user_id);
+
+  void on_update_my_ton_wallet_card(unique_ptr<TonWalletCard> &&ton_wallet_card);
 
   bool have_accessible_user(UserId user_id) const;
 
@@ -765,6 +768,8 @@ class UserManager final : public Actor {
 
     FormattedText note;
 
+    unique_ptr<TonWalletCard> ton_wallet_card;
+
     bool is_blocked = false;
     bool is_blocked_for_stories = false;
     bool can_be_called = false;
@@ -1046,6 +1051,8 @@ class UserManager final : public Actor {
   static void on_update_user_full_first_saved_music_file_id(UserFull *user_full, FileId first_saved_music_file_id);
 
   static void on_update_user_full_note(UserFull *user_full, FormattedText &&note);
+
+  static void on_update_user_full_ton_wallet_card(UserFull *user_full, unique_ptr<TonWalletCard> &&ton_wallet_card);
 
   std::pair<int64, int64> get_saved_music_document_id(FileId saved_music_file_id, bool from_server = true) const;
 

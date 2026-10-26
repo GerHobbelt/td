@@ -1152,6 +1152,16 @@ mainWebApp url:webAppUrl mode:WebAppOpenMode = MainWebApp;
 webAppOpenParameters theme:themeParameters application_name:string mode:WebAppOpenMode = WebAppOpenParameters;
 
 
+//@description Describes position of a clickable rectangle area on a story media or a TON wallet card
+//@x_percentage The abscissa of the rectangle's center, as a percentage of the media width
+//@y_percentage The ordinate of the rectangle's center, as a percentage of the media height
+//@width_percentage The width of the rectangle, as a percentage of the media width
+//@height_percentage The height of the rectangle, as a percentage of the media height
+//@rotation_angle Clockwise rotation angle of the rectangle, in degrees; 0-360
+//@corner_radius_percentage The radius of the rectangle corner rounding, as a percentage of the media width
+areaPosition x_percentage:double y_percentage:double width_percentage:double height_percentage:double rotation_angle:double corner_radius_percentage:double = AreaPosition;
+
+
 //@class GiftResalePrice @description Describes price of a resold gift
 
 //@description Describes price of a resold gift in Telegram Stars
@@ -2312,12 +2322,32 @@ tonNftAttribute trait_type:string value:string = TonNftAttribute;
 //@sticker Sticker of the NFT; may be null if none
 //@attributes Attributes of the NFT
 //@extra Additional data about the NFT; may be null if none
-tonNft collection_address:string address:string owner_address:string index:string name:string description:string image:photoSize thumbnail:photoSize content:document sticker:sticker attributes:vector<tonNftAttribute> extra:JsonValue = TonNft;
+//@gift The upgraded gift corresponding to the NFT; may be null if the NFT doesn't belong to a Telegram gift collection. Information about the owner of the gift isn't available.
+//-Original details of the gift are available only to participants of the original gift sending
+tonNft collection_address:string address:string owner_address:string index:string name:string description:string image:photoSize thumbnail:photoSize content:document sticker:sticker attributes:vector<tonNftAttribute> extra:JsonValue gift:upgradedGift = TonNft;
 
 //@description Represents a list of TON NFTs
 //@nfts List of NFTs
 //@next_offset The offset for the next request. If empty, then there are no more results
 tonNfts nfts:vector<tonNft> next_offset:string = TonNfts;
+
+//@description Describes a sticker on a TON wallet card
+//@position Position of the sticker on the card
+//@nft The NFT shown as the sticker. If nft.gift is non-null, then it is enough to draw the sticker and there is no need to download the media of the NFT
+tonWalletCardSticker position:areaPosition nft:tonNft = TonWalletCardSticker;
+
+//@description Describes a TON wallet card, which is shown on the profile page of a user to everyone
+//@address Address of the wallet
+//@gram_amount Balance of the wallet, in the smallest units of the cryptocurrency; may be slightly outdated
+//@stickers Stickers placed on the card
+//@background_nft_address Address of the NFT from stickers, which colors must be used for the card background; may be empty if the default background must be used
+tonWalletCard address:string gram_amount:int53 stickers:vector<tonWalletCardSticker> background_nft_address:string = TonWalletCard;
+
+//@description Describes a sticker to be placed on the TON wallet card of the current user
+//@position Position of the sticker on the card
+//@nft_address Address of an NFT from a Telegram gift collection owned by the wallet; use getTonWalletNfts to get the list of owned NFTs.
+//-The NFT must not be used as a gift shown on the profile page
+inputTonWalletCardSticker position:areaPosition nft_address:string = InputTonWalletCardSticker;
 
 
 //@class TonWalletTransactionState @description Describes state of a transaction with a TON wallet
@@ -2431,6 +2461,13 @@ tonConnectConnectItemProof payload:string = TonConnectConnectItem;
 //@manifest_url URL of the manifest of the dApp
 //@items Items requested from the wallet
 tonConnectConnectRequest manifest_url:string items:vector<TonConnectConnectItem> = TonConnectConnectRequest;
+
+//@description Data required to accept a TON Connect session
+//@session_id Unique identifier of the session
+//@challenge_answer Answer to the challenge received from setTonConnectSessionWalletClientId
+//@body Body of the result
+//@proof Proof of the TON wallet ownership
+tonConnectConnectData session_id:int64 challenge_answer:bytes body:bytes proof:tonWalletOwnershipProof = TonConnectConnectData;
 
 //@description Represents a TON Connect session. See https://github.com/ton-blockchain/ton-connect/tree/main/spec for full TON Connect protocol documentation
 //@id Unique identifier of the session
@@ -2772,9 +2809,10 @@ botInfo short_description:string description:string photo:photo animation:animat
 //@pending_rating The rating of the user after the next change; may be null if the user isn't the current user or there are no pending rating changes
 //@pending_rating_date Unix timestamp when rating of the user will change to pending_rating; 0 if the user isn't the current user or there are no pending rating changes
 //@note Note added to the user's contact; may be null if none
+//@ton_wallet_card TON wallet card of the user; may be null if none
 //@business_info Information about business settings for Telegram Business accounts; may be null if none
 //@bot_info For bots, information about the bot; may be null if the user isn't a bot
-userFullInfo personal_photo:chatPhoto photo:chatPhoto public_photo:chatPhoto community_id:int53 block_list:BlockList can_be_called:Bool supports_video_calls:Bool has_private_calls:Bool has_private_forwards:Bool has_restricted_voice_and_video_note_messages:Bool has_posted_to_profile_stories:Bool has_sponsored_messages_enabled:Bool need_phone_number_privacy_exception:Bool set_chat_background:Bool uses_unofficial_app:Bool bio:formattedText birthdate:birthdate personal_chat_id:int53 gift_count:int32 group_in_common_count:int32 incoming_paid_message_star_count:int53 outgoing_paid_message_star_count:int53 gift_settings:giftSettings bot_verification:botVerification main_profile_tab:ProfileTab first_profile_audio:audio rating:userRating pending_rating:userRating pending_rating_date:int32 note:formattedText business_info:businessInfo bot_info:botInfo = UserFullInfo;
+userFullInfo personal_photo:chatPhoto photo:chatPhoto public_photo:chatPhoto community_id:int53 block_list:BlockList can_be_called:Bool supports_video_calls:Bool has_private_calls:Bool has_private_forwards:Bool has_restricted_voice_and_video_note_messages:Bool has_posted_to_profile_stories:Bool has_sponsored_messages_enabled:Bool need_phone_number_privacy_exception:Bool set_chat_background:Bool uses_unofficial_app:Bool bio:formattedText birthdate:birthdate personal_chat_id:int53 gift_count:int32 group_in_common_count:int32 incoming_paid_message_star_count:int53 outgoing_paid_message_star_count:int53 gift_settings:giftSettings bot_verification:botVerification main_profile_tab:ProfileTab first_profile_audio:audio rating:userRating pending_rating:userRating pending_rating_date:int32 note:formattedText ton_wallet_card:tonWalletCard business_info:businessInfo bot_info:botInfo = UserFullInfo;
 
 //@description Represents a list of users @total_count Approximate total number of users found @user_ids A list of user identifiers
 users total_count:int32 user_ids:vector<int53> = Users;
@@ -4188,13 +4226,19 @@ loginUrlInfoRequestConfirmation url:string domain:string bot_user_id:int53 reque
 //@bot_user_id User identifier of a bot linked with the website
 //@request_write_access True, if the user must be asked for the permission to the bot to send them messages
 //@request_phone_number_access True, if the user must be asked for the permission to share their phone number
+//@request_ton_wallet_access True, if access to the user's TON wallet is requested by the app. If true and user agrees to give the access,
+//-then use createTonConnectSession to create the TON Connect session, then setTonConnectSessionWalletClientId, then create a TON Proof with payload ton_proof_payload,
+//-and then pass all data to acceptOauthRequest in the parameter ton_connect_connect_data
+//@dapp_client_id Hex-encoded public X25519 key of the dApp; may be empty if TON wallet access wasn't requested
+//@ton_connect_manifest_url URL of the TON Connect manifest of the dApp; may be empty if TON wallet access wasn't requested
+//@ton_proof_payload Payload for TON wallet ownership proof; may be empty if TON wallet access wasn't requested
 //@browser The version of a browser used for the authorization
 //@platform Operating system the browser is running on
 //@ip_address IP address from which the authorization is performed, in human-readable format
 //@location Human-readable description of a country and a region from which the authorization is performed, based on the IP address
 //@match_code_first True, if code matching dialog must be shown first and checkOauthRequestMatchCode must be called before acceptOauthRequest. Otherwise, checkOauthRequestMatchCode must not be called
 //@match_codes The list of codes to match; may be empty if irrelevant
-oauthLinkInfo user_id:int53 url:string domain:string from_app:Bool verified_app_name:string bot_user_id:int53 request_write_access:Bool request_phone_number_access:Bool browser:string platform:string ip_address:string location:string match_code_first:Bool match_codes:vector<string> = OauthLinkInfo;
+oauthLinkInfo user_id:int53 url:string domain:string from_app:Bool verified_app_name:string bot_user_id:int53 request_write_access:Bool request_phone_number_access:Bool request_ton_wallet_access:Bool dapp_client_id:string ton_connect_manifest_url:string ton_proof_payload:string browser:string platform:string ip_address:string location:string match_code_first:Bool match_codes:vector<string> = OauthLinkInfo;
 
 
 //@description Contains information about a message thread
@@ -5951,6 +5995,9 @@ messagePaidMessagePriceChanged paid_message_star_count:int53 = MessageContent;
 //-0 if the direct messages group was disabled or the messages are free
 messageDirectMessagePriceChanged is_enabled:Bool paid_message_star_count:int53 = MessageContent;
 
+//@description The sender of the message used a link of the other user, which allows to send unpaid messages to the user
+messageUnpaidMessagesAllowedByLink = MessageContent;
+
 //@description Some tasks from a checklist were marked as done or not done
 //@checklist_message_id Identifier of the message with the checklist; may be 0 or an identifier of a deleted message
 //@marked_as_done_task_ids Identifiers of tasks that were marked as done
@@ -6855,16 +6902,6 @@ emojiCategoryTypeChatPhoto = EmojiCategoryType;
 currentWeather temperature:double emoji:string = CurrentWeather;
 
 
-//@description Describes position of a clickable rectangle area on a story media
-//@x_percentage The abscissa of the rectangle's center, as a percentage of the media width
-//@y_percentage The ordinate of the rectangle's center, as a percentage of the media height
-//@width_percentage The width of the rectangle, as a percentage of the media width
-//@height_percentage The height of the rectangle, as a percentage of the media height
-//@rotation_angle Clockwise rotation angle of the rectangle, in degrees; 0-360
-//@corner_radius_percentage The radius of the rectangle corner rounding, as a percentage of the media width
-storyAreaPosition x_percentage:double y_percentage:double width_percentage:double height_percentage:double rotation_angle:double corner_radius_percentage:double = StoryAreaPosition;
-
-
 //@class StoryAreaType @description Describes type of clickable area on a story media
 
 //@description An area pointing to a location @location The location @address Address of the location; may be null if unknown
@@ -6898,7 +6935,7 @@ storyAreaTypeUpgradedGift gift_name:string = StoryAreaType;
 
 
 //@description Describes a clickable rectangle area on a story media @position Position of the area @type Type of the area
-storyArea position:storyAreaPosition type:StoryAreaType = StoryArea;
+storyArea position:areaPosition type:StoryAreaType = StoryArea;
 
 
 //@class InputStoryAreaType @description Describes type of clickable area on a story media to be added
@@ -6942,7 +6979,7 @@ inputStoryAreaTypeUpgradedGift gift_name:string = InputStoryAreaType;
 
 
 //@description Describes a clickable rectangle area on a story media to be added @position Position of the area @type Type of the area
-inputStoryArea position:storyAreaPosition type:InputStoryAreaType = InputStoryArea;
+inputStoryArea position:areaPosition type:InputStoryAreaType = InputStoryArea;
 
 //@description Contains a list of story areas to be added @areas List of input story areas. Currently, a story can have
 //-up to 10 inputStoryAreaTypeLocation, inputStoryAreaTypeFoundVenue, and inputStoryAreaTypePreviousVenue areas,
@@ -11968,7 +12005,7 @@ getFile file_id:int32 = File;
 //@file_type File type; pass null if unknown
 getRemoteFile remote_file_id:string file_type:FileType = File;
 
-//@description Loads more chats from a chat list. The loaded chats and their positions in the chat list will be sent through updates. Chats are sorted by the pair (chat.position.order, chat.id) in descending order. Returns a 404 error if all chats have been loaded
+//@description Loads more chats from a chat list. The loaded chats and their positions in the chat list will be sent through updates. Chats are sorted by the pair (chatPosition.order, chat.id) in descending order. Returns a 404 error if all chats have been loaded
 //@chat_list The chat list in which to load chats; pass null to load chats from the main chat list
 //@limit The maximum number of chats to be loaded. For optimal performance, the number of loaded chats is chosen by TDLib and can be smaller than the specified limit, even if the end of the list is not reached
 loadChats chat_list:ChatList limit:int32 = Ok;
@@ -13685,7 +13722,8 @@ checkOauthRequestMatchCode url:string match_code:string = Ok;
 //@match_code The matching code chosen by the user
 //@allow_write_access Pass true if the current user allowed the bot that was returned in getOauthLinkInfo, to send them messages
 //@allow_phone_number_access Pass true if the current user allowed the bot that was returned in getOauthLinkInfo, to access their phone number
-acceptOauthRequest url:string match_code:string allow_write_access:Bool allow_phone_number_access:Bool = HttpUrl;
+//@ton_connect_connect_data Pass data required to access the user's TON wallet via TON Connect if the current user allowed this; pass null if the access wasn't requested or the user declined access
+acceptOauthRequest url:string match_code:string allow_write_access:Bool allow_phone_number_access:Bool ton_connect_connect_data:tonConnectConnectData = HttpUrl;
 
 //@description Declines an OAuth authorization request
 //@url URL of the OAuth deep link
@@ -16219,6 +16257,13 @@ getCurrencyExchangeRates = CurrencyExchangeRates;
 //@offset Offset of the first entry to return as received from the previous request; use empty string to get the first chunk of results
 //@limit The maximum number of NFTs to be returned; must be positive and can't be greater than 20
 getTonWalletNfts offset:string limit:int32 = TonNfts;
+
+//@description Changes the list of stickers on the TON wallet card of the current user; can be used only if getOption("can_use_ton_wallet").
+//-The whole list of stickers is replaced. The request can take up to 20 seconds to complete, so it must be called only on explicit user action.
+//-Stickers are removed automatically if the corresponding NFT leaves the wallet or the wallet is replaced. Returns the updated card
+//@stickers The new list of stickers; pass an empty list to remove all stickers. Up to 10 stickers can be added. Each NFT can be used only once
+//@background_nft_address Address of the NFT from the new list of stickers, which colors will be used for the card background; pass an empty string to use the default background
+setTonWalletCardStickers stickers:vector<inputTonWalletCardSticker> background_nft_address:string = TonWalletCard;
 
 
 //@description Returns active TON Connect sessions; can be used only if getOption("can_use_ton_wallet")

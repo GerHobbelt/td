@@ -3654,7 +3654,8 @@ void Requests::on_request(uint64 id, td_api::acceptOauthRequest &request) {
   CLEAN_INPUT_STRING(request.match_code_);
   CREATE_HTTP_URL_REQUEST_PROMISE();
   td_->link_manager_->accept_oauth_request(request.url_, request.match_code_, request.allow_write_access_,
-                                           request.allow_phone_number_access_, std::move(promise));
+                                           request.allow_phone_number_access_,
+                                           std::move(request.ton_connect_connect_data_), std::move(promise));
 }
 
 void Requests::on_request(uint64 id, td_api::declineOauthRequest &request) {
@@ -8069,6 +8070,19 @@ void Requests::on_request(uint64 id, td_api::getTonWalletNfts &request) {
   CLEAN_INPUT_STRING(request.offset_);
   CREATE_REQUEST_PROMISE();
   td_->ton_wallet_manager_->get_nfts(request.offset_, request.limit_, std::move(promise));
+}
+
+void Requests::on_request(uint64 id, td_api::setTonWalletCardStickers &request) {
+  CHECK_IS_USER();
+  for (auto &sticker : request.stickers_) {
+    if (sticker != nullptr) {
+      CLEAN_INPUT_STRING(sticker->nft_address_);
+    }
+  }
+  CLEAN_INPUT_STRING(request.background_nft_address_);
+  CREATE_REQUEST_PROMISE();
+  td_->ton_wallet_manager_->set_ton_wallet_card_stickers(std::move(request.stickers_), request.background_nft_address_,
+                                                         std::move(promise));
 }
 
 void Requests::on_request(uint64 id, const td_api::getTonConnectSessions &request) {
