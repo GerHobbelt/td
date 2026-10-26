@@ -9205,9 +9205,8 @@ void UserManager::on_get_user_full(telegram_api::object_ptr<telegram_api::userFu
                            get_formatted_text(this, std::move(user->note_), true, false, "on_get_user_full note"));
   on_update_user_full_ton_wallet_card(user_full,
                                       TonWalletCard::get_ton_wallet_card(td_, std::move(user->wallet_card_)));
-  ProfileShareTheme share_theme(td_, std::move(user->share_theme_));
-  on_update_user_full_share_theme(
-      user_full, share_theme.is_default() ? nullptr : make_unique<ProfileShareTheme>(std::move(share_theme)));
+  on_update_user_full_share_theme(user_full,
+                                  ProfileShareTheme::get_profile_share_theme(td_, std::move(user->share_theme_)));
 
   bool can_pin_messages = user->can_pin_message_;
   bool can_be_called = user->phone_calls_available_ && !user->phone_calls_private_;
@@ -10652,8 +10651,7 @@ td_api::object_ptr<td_api::userFullInfo> UserManager::get_user_full_info_object(
       td_->audios_manager_->get_audio_object(user_full->first_saved_music_file_id), std::move(user_rating),
       std::move(pending_user_rating), user_full->pending_star_rating_date, std::move(note),
       user_full->ton_wallet_card == nullptr ? nullptr : user_full->ton_wallet_card->get_ton_wallet_card_object(td_),
-      user_full->share_theme == nullptr ? td_api::make_object<td_api::profileShareThemeDefault>()
-                                        : user_full->share_theme->get_profile_share_theme_object(td_),
+      user_full->share_theme == nullptr ? nullptr : user_full->share_theme->get_profile_share_theme_object(td_),
       std::move(business_info), std::move(bot_info));
 }
 

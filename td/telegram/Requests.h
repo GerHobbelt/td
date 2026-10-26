@@ -1940,6 +1940,8 @@ class Requests {
 
   void on_request(uint64 id, td_api::sellGift &request);
 
+  void on_request(uint64 id, td_api::deleteGift &request);
+
   void on_request(uint64 id, const td_api::toggleGiftIsSaved &request);
 
   void on_request(uint64 id, const td_api::setPinnedGifts &request);
@@ -2167,6 +2169,10 @@ class Requests {
   void on_request(uint64 id, const td_api::getProxies &request);
 
   void on_request(uint64 id, td_api::pingProxy &request);
+
+  void on_request(uint64 id, td_api::processWebProxyCarrierMessage &request);
+
+  void on_request(uint64 id, td_api::reportWebProxyCarrierError &request);
 
   void on_request(uint64 id, const td_api::getUserSupportInfo &request);
 
