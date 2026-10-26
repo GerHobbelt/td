@@ -3585,9 +3585,8 @@ class CliClient final : public Actor {
       send_request(td_api::make_object<td_api::setGiftResalePrice>(received_gift_id, price));
     } else if (op == "gugwu") {
       string received_gift_id;
-      string password;
-      get_args(args, received_gift_id, password);
-      send_request(td_api::make_object<td_api::getUpgradedGiftWithdrawalUrl>(received_gift_id, password));
+      get_args(args, received_gift_id);
+      send_request(td_api::make_object<td_api::getUpgradedGiftWithdrawalUrl>(received_gift_id));
     } else if (op == "wug") {
       string received_gift_id;
       bool keep_on_profile;
@@ -3713,8 +3712,9 @@ class CliClient final : public Actor {
       send_request(td_api::make_object<td_api::getCloseFriends>());
     } else if (op == "scfr") {
       send_request(td_api::make_object<td_api::setCloseFriends>(as_user_ids(args)));
-    } else if (op == "gul") {
-      send_request(td_api::make_object<td_api::getUserLink>());
+    } else if (op == "gul" || op == "gulf" || op == "gulfp" || op == "gulfr" || op == "gulfpr") {
+      send_request(td_api::make_object<td_api::getUserLink>(op != "gul", op == "gulfp" || op == "gulfpr",
+                                                            op == "gulfr" || op == "gulfpr"));
     } else if (op == "subt") {
       send_request(td_api::make_object<td_api::searchUserByToken>(args));
     } else if (op == "aumt") {
@@ -4599,7 +4599,7 @@ class CliClient final : public Actor {
           transform(autosplit_str(emojis), [](const string &emoji) -> td_api::object_ptr<td_api::EmojiType> {
             auto r_custom_emoji_id = to_integer_safe<int64>(emoji);
             if (r_custom_emoji_id.is_ok()) {
-              return td_api::make_object<td_api::emojiTypeCustom>(r_custom_emoji_id.ok());
+              return td_api::make_object<td_api::emojiTypeCustomEmoji>(r_custom_emoji_id.ok());
             }
             return td_api::make_object<td_api::emojiTypeRegular>(emoji);
           });
@@ -8927,6 +8927,8 @@ class CliClient final : public Actor {
       string offset;
       get_args(args, limit, offset);
       send_request(td_api::make_object<td_api::getTonWalletNfts>(offset, as_limit(limit)));
+    } else if (op == "gtwcbgcn") {
+      send_request(td_api::make_object<td_api::getTonWalletCardBackgroundGiftCollectionNames>());
     } else if (op == "stwcs") {
       string nft_addresses;
       string background_nft_address;

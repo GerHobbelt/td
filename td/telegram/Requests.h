@@ -1744,6 +1744,8 @@ class Requests {
 
   void on_request(uint64 id, td_api::getTonWalletNfts &request);
 
+  void on_request(uint64 id, const td_api::getTonWalletCardBackgroundGiftCollectionNames &request);
+
   void on_request(uint64 id, td_api::setTonWalletCardStickers &request);
 
   void on_request(uint64 id, const td_api::getTonConnectSessions &request);
@@ -1974,7 +1976,7 @@ class Requests {
 
   void on_request(uint64 id, td_api::getUpgradedGiftValueInfo &request);
 
-  void on_request(uint64 id, td_api::getUpgradedGiftWithdrawalUrl &request);
+  void on_request(uint64 id, const td_api::getUpgradedGiftWithdrawalUrl &request);
 
   void on_request(uint64 id, const td_api::withdrawUpgradedGift &request);
 

@@ -2519,7 +2519,8 @@ void Requests::on_request(uint64 id, td_api::checkPhoneNumberCode &request) {
 void Requests::on_request(uint64 id, const td_api::getUserLink &request) {
   CHECK_IS_USER();
   CREATE_REQUEST_PROMISE();
-  td_->account_manager_->get_user_link(std::move(promise));
+  td_->account_manager_->get_user_link(request.remove_messages_fee_, request.return_permanent_link_,
+                                       request.revoke_previous_links_, std::move(promise));
 }
 
 void Requests::on_request(uint64 id, td_api::searchUserByToken &request) {
@@ -8079,6 +8080,12 @@ void Requests::on_request(uint64 id, td_api::getTonWalletNfts &request) {
   td_->ton_wallet_manager_->get_nfts(request.offset_, request.limit_, std::move(promise));
 }
 
+void Requests::on_request(uint64 id, const td_api::getTonWalletCardBackgroundGiftCollectionNames &request) {
+  CHECK_IS_USER();
+  CREATE_REQUEST_PROMISE();
+  td_->ton_wallet_manager_->get_ton_wallet_card_background_gift_collection_names(std::move(promise));
+}
+
 void Requests::on_request(uint64 id, td_api::setTonWalletCardStickers &request) {
   CHECK_IS_USER();
   for (auto &sticker : request.stickers_) {
@@ -9008,12 +9015,10 @@ void Requests::on_request(uint64 id, td_api::getUpgradedGiftValueInfo &request) 
   td_->star_gift_manager_->get_upgraded_gift_value_info(request.name_, std::move(promise));
 }
 
-void Requests::on_request(uint64 id, td_api::getUpgradedGiftWithdrawalUrl &request) {
+void Requests::on_request(uint64 id, const td_api::getUpgradedGiftWithdrawalUrl &request) {
   CHECK_IS_USER();
-  CLEAN_INPUT_STRING(request.password_);
   CREATE_HTTP_URL_REQUEST_PROMISE();
-  td_->star_gift_manager_->get_star_gift_withdrawal_url(StarGiftId(request.received_gift_id_), request.password_,
-                                                        std::move(promise));
+  td_->star_gift_manager_->get_star_gift_withdrawal_url(StarGiftId(request.received_gift_id_), std::move(promise));
 }
 
 void Requests::on_request(uint64 id, const td_api::withdrawUpgradedGift &request) {
