@@ -166,7 +166,7 @@ class MessagesManager final : public Actor {
   static bool is_invalid_poll_message(const telegram_api::Message *message);
 
   static bool process_send_message_fail_error(int32 &error_code, string &error_message, DialogId dialog_id, bool is_bot,
-                                              MessageContentType content_type);
+                                              bool is_ephemeral, MessageContentType content_type);
 
   static int64 get_required_paid_message_star_count(int32 error_code, Slice error_message);
 
@@ -323,6 +323,8 @@ class MessagesManager final : public Actor {
 
   MessageId get_message_id_of_ephemeral_message_id(DialogId dialog_id, EphemeralMessageId ephemeral_message_id);
 
+  bool is_bot_ephemeral_message_channel(DialogId dialog_id) const;
+
   EphemeralMessageId get_ephemeral_message_id_of_message_id(MessageFullId message_full_id);
 
   void on_new_ephemeral_message(telegram_api::object_ptr<telegram_api::ephemeralMessage> &&message);
@@ -412,6 +414,8 @@ class MessagesManager final : public Actor {
   void on_messages_deleted(DialogId dialog_id, const vector<MessageId> &message_ids);
 
   void on_failed_message_deletion(DialogId dialog_id, const vector<int32> &server_message_ids);
+
+  void on_failed_ephemeral_message_deletion(DialogId dialog_id, EphemeralMessageId ephemeral_message_id);
 
   void on_scheduled_messages_deleted(DialogId dialog_id, const vector<MessageId> &message_ids);
 

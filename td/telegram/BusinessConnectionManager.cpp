@@ -1716,7 +1716,7 @@ void BusinessConnectionManager::on_fail_send_message(unique_ptr<PendingMessage> 
   int32 error_code = error.code();
   string error_message = error.message().str();
   MessagesManager::process_send_message_fail_error(error_code, error_message, message->dialog_id_,
-                                                   td_->auth_manager_->is_bot(), message->content_->get_type());
+                                                   td_->auth_manager_->is_bot(), false, message->content_->get_type());
   if (error_code != 403 && !(error_code == 500 && G()->close_flag())) {
     LOG(WARNING) << "Failed to send business message by "
                  << get_business_connection_user_id(message->business_connection_id_) << " in " << message->dialog_id_
@@ -1806,7 +1806,7 @@ void BusinessConnectionManager::edit_business_message_media(
                      get_input_message_content(DialogId(), std::move(input_message_content), td_, true));
   auto content_type = content.content->get_type();
   if (!is_editable_media_message_content(content_type)) {
-    return promise.set_error(400, "Unsupported input message content type");
+    return promise.set_error(400, "Unallowed message content specified");
   }
   if (!content.ttl.is_empty()) {
     return promise.set_error(400, "Can't enable self-destruction for media");

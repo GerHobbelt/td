@@ -4202,7 +4202,7 @@ void MessagesManager::on_new_ephemeral_message(telegram_api::object_ptr<telegram
 
   Dialog *d = get_dialog_force(dialog_id, "on_new_ephemeral_message");
   if (d == nullptr && td_->dialog_manager_->have_dialog_info_force(dialog_id, "on_new_ephemeral_message")) {
-    force_create_dialog(dialog_id, "on_new_ephemeral_message");
+    force_create_dialog(dialog_id, "on_new_ephemeral_message", is_bot_ephemeral_message_channel(dialog_id));
     d = get_dialog(dialog_id);
   }
   if (d == nullptr || d->ephemeral_message_ids.count(message_info.ephemeral_message_id) != 0 ||
@@ -5984,8 +5984,9 @@ bool MessagesManager::update_dialog_notification_settings(DialogId dialog_id,
 }
 
 void MessagesManager::schedule_dialog_unmute(DialogId dialog_id, bool use_default, int32 mute_until, int32 unix_time) {
-  if (!use_default && mute_until >= unix_time && mute_until < unix_time + 366 * 86400) {
-    dialog_unmute_timeout_.set_timeout_in(dialog_id.get(), mute_until - unix_time + 1);
+  if (!use_default && mute_until != 0 && mute_until < unix_time + 366 * 86400) {
+    // an expired mute is removed immediately through on_dialog_unmute to update unread chat counters
+    dialog_unmute_timeout_.set_timeout_in(dialog_id.get(), max(mute_until - unix_time + 1, 0));
   } else {
     dialog_unmute_timeout_.cancel_timeout(dialog_id.get());
   }
@@ -8682,6 +8683,19 @@ void MessagesManager::on_failed_message_deletion(DialogId dialog_id, const vecto
   get_messages_from_server(std::move(message_full_ids), Promise<Unit>(), "on_failed_message_deletion");
 }
 
+void MessagesManager::on_failed_ephemeral_message_deletion(DialogId dialog_id,
+                                                           EphemeralMessageId ephemeral_message_id) {
+  if (G()->close_flag()) {
+    return;
+  }
+  Dialog *d = get_dialog(dialog_id);
+  if (d == nullptr) {
+    return;
+  }
+  // the message can't be reloaded from the server, but it can be received again
+  d->deleted_ephemeral_message_ids.erase(ephemeral_message_id);
+}
+
 void MessagesManager::on_scheduled_messages_deleted(DialogId dialog_id, const vector<MessageId> &message_ids) {
   Dialog *d = get_dialog(dialog_id);
   CHECK(d != nullptr);
@@ -9100,6 +9114,9 @@ void MessagesManager::delete_all_dialog_messages(Dialog *d, bool remove_from_dia
     d->notification_info->mention_notification_group_.drop_max_removed_notification_id();
     d->notification_info->notification_id_to_message_id_.clear();
   }
+
+  // ephemeral messages could have been unloaded
+  d->ephemeral_message_ids.clear();
 
   on_dialog_updated(d->dialog_id, "delete_all_dialog_messages 11");
 
@@ -12129,7 +12146,8 @@ MessageFullId MessagesManager::on_get_message(MessageInfo &&message_info, const 
   }
 
   if (dialog_id.get_type() == DialogType::Channel &&
-      !td_->dialog_manager_->have_input_peer(dialog_id, false, AccessRights::Read)) {
+      !td_->dialog_manager_->have_input_peer(dialog_id, false, AccessRights::Read) &&
+      !is_bot_ephemeral_message_channel(dialog_id)) {
     auto message = delete_message(d, message_id, false, &need_update_dialog_pos, "get a message in inaccessible chat");
     CHECK(message.get() == m);
     send_update_delete_messages(dialog_id, {m->message_id.get()}, false);
@@ -13761,6 +13779,10 @@ unique_ptr<MessagesManager::Message> MessagesManager::do_delete_message(Dialog *
     send_closure_later(actor_id(this), &MessagesManager::load_last_dialog_message_later, d->dialog_id, false);
   }
 
+  if (!only_from_memory || !G()->use_message_database()) {
+    // unloaded messages can be loaded again from the database
+    unregister_dialog_ephemeral_message(d, get_message_ephemeral_message_id(result.get()));
+  }
   on_message_deleted(d, result.get(), is_permanently_deleted, source);
 
   return result;
@@ -13862,7 +13884,6 @@ void MessagesManager::on_message_deleted(Dialog *d, Message *m, bool is_permanen
     default:
       UNREACHABLE();
   }
-  unregister_dialog_ephemeral_message(d, get_message_ephemeral_message_id(m));
   ttl_unregister_message(d->dialog_id, m, source);
   ttl_period_unregister_message(d->dialog_id, m);
   delete_bot_command_message_id(d->dialog_id, m->message_id);
@@ -14033,7 +14054,8 @@ bool MessagesManager::load_dialog(DialogId dialog_id, int left_tries, Promise<Un
         default:
           UNREACHABLE();
       }
-      if (!td_->dialog_manager_->have_input_peer(dialog_id, true, AccessRights::Read)) {
+      if (!td_->dialog_manager_->have_input_peer(dialog_id, true, AccessRights::Read) &&
+          !is_bot_ephemeral_message_channel(dialog_id)) {
         return false;
       }
 
@@ -15335,8 +15357,16 @@ MessageId MessagesManager::get_dialog_pinned_message(DialogId dialog_id, Promise
 
 void MessagesManager::get_callback_query_message(DialogId dialog_id, MessageId message_id, int64 callback_query_id,
                                                  Promise<Unit> &&promise) {
-  TRY_RESULT_PROMISE(promise, d,
-                     check_dialog_access(dialog_id, true, AccessRights::Read, "get_callback_query_message"));
+  Dialog *d = nullptr;
+  if (!message_id.is_server() && is_bot_ephemeral_message_channel(dialog_id)) {
+    d = get_dialog_force(dialog_id, "get_callback_query_message");
+    if (d == nullptr) {
+      return promise.set_error(400, "Chat not found");
+    }
+  } else {
+    TRY_RESULT_PROMISE_ASSIGN(promise, d,
+                              check_dialog_access(dialog_id, true, AccessRights::Read, "get_callback_query_message"));
+  }
   if (!message_id.is_server()) {
     const auto *m = get_message_force(d, message_id, "get_callback_query_message");
     if (is_ephemeral_message(m)) {
@@ -15562,7 +15592,7 @@ void MessagesManager::get_message_properties(DialogId dialog_id, MessageId messa
   auto can_get_embedding_code = can_get_message_embedding_code(dialog_id, m).is_ok();
   auto can_mark_tasks_as_done = can_mark_message_tasks_as_done(dialog_id, m);
   auto can_recognize_speech = can_recognize_message_speech(dialog_id, m);
-  auto can_report_chat = ephemeral_message_id.is_valid() ? false
+  auto can_report_chat = ephemeral_message_id.is_valid() ? !is_bot && !m->is_outgoing
                                                          : td_->dialog_manager_->can_report_dialog(dialog_id) &&
                                                                can_report_message(message_id).is_ok();
   auto can_report_reactions = can_report_message_reactions(dialog_id, m);
@@ -23498,6 +23528,18 @@ bool MessagesManager::is_ephemeral_message(const Message *m) {
   return m != nullptr && m->receiver_user_id != UserId();
 }
 
+bool MessagesManager::is_bot_ephemeral_message_channel(DialogId dialog_id) const {
+  // bots can receive ephemeral messages in the channels without being their members
+  if (!td_->auth_manager_->is_bot() || dialog_id.get_type() != DialogType::Channel) {
+    return false;
+  }
+  auto channel_id = dialog_id.get_channel_id().get();
+  if (G()->is_test_dc()) {
+    return channel_id == 8000042883 || channel_id == 8001701879;
+  }
+  return channel_id == 3937063115 || channel_id == 4412713723;
+}
+
 EphemeralMessageId MessagesManager::get_message_ephemeral_message_id(const Message *m) {
   if (m == nullptr) {
     return EphemeralMessageId();
@@ -23837,7 +23879,7 @@ void MessagesManager::edit_message_media(MessageFullId message_full_id,
   TRY_RESULT_PROMISE(promise, content, process_input_message_content(dialog_id, std::move(input_message_content)));
   auto new_content_type = content.content->get_type();
   if (!is_editable_media_message_content(new_content_type)) {
-    return promise.set_error(400, "Unsupported input message content type");
+    return promise.set_error(400, "Unallowed message content specified");
   }
   if (!content.ttl.is_empty()) {
     return promise.set_error(400, "Can't enable self-destruction for media");
@@ -28213,7 +28255,7 @@ void MessagesManager::on_send_media_group_file_reference_error(DialogId dialog_i
 }
 
 bool MessagesManager::process_send_message_fail_error(int32 &error_code, string &error_message, DialogId dialog_id,
-                                                      bool is_bot, MessageContentType content_type) {
+                                                      bool is_bot, bool is_ephemeral, MessageContentType content_type) {
   switch (error_code) {
     case 420:
       error_code = 429;
@@ -28239,7 +28281,8 @@ bool MessagesManager::process_send_message_fail_error(int32 &error_code, string 
         }
       } else if (error_message == "PEER_ID_INVALID") {
         error_code = 403;
-        if (is_bot && (dialog_id.get_type() == DialogType::User || dialog_id.get_type() == DialogType::SecretChat)) {
+        if (is_bot && !is_ephemeral &&
+            (dialog_id.get_type() == DialogType::User || dialog_id.get_type() == DialogType::SecretChat)) {
           error_message = "Bot can't initiate conversation with a user";
         }
       } else if (error_message == "REPLY_TO_MONOFORUM_PEER_INVALID") {
@@ -28314,7 +28357,7 @@ void MessagesManager::on_send_message_fail(int64 random_id, Status error) {
   int32 error_code = error.code();
   string error_message = error.message().str();
   if (!process_send_message_fail_error(error_code, error_message, dialog_id, td_->auth_manager_->is_bot(),
-                                       m->content->get_type())) {
+                                       is_ephemeral_message(m), m->content->get_type())) {
     if (error_message == "QUOTE_TEXT_INVALID") {
       auto *input_reply_to = get_message_input_reply_to(m);
       if (input_reply_to != nullptr && !input_reply_to->is_empty() && input_reply_to->has_quote()) {
@@ -30162,7 +30205,8 @@ void MessagesManager::edit_dialog_list_for_dialog_filter(unique_ptr<DialogFilter
   new_list.dialog_list_id = dialog_list_id;
 
   auto old_it = old_list.pinned_dialogs_.rbegin();
-  for (const auto &input_dialog_id : reversed(new_dialog_filter->get_pinned_input_dialog_ids())) {
+  auto pinned_input_dialog_ids = new_dialog_filter->get_pinned_input_dialog_ids();
+  for (const auto &input_dialog_id : reversed(pinned_input_dialog_ids)) {
     auto dialog_id = input_dialog_id.get_dialog_id();
     if (!dialog_id.is_valid()) {
       continue;
@@ -32798,8 +32842,8 @@ bool MessagesManager::update_message(Dialog *d, Message *old_message, unique_ptr
     old_message->reactions_are_possible = new_message->reactions_are_possible;
   }
 
-  if (old_message->edit_date > 0) {
-    // inline keyboard can be edited
+  if (old_message->edit_date > 0 || is_ephemeral_message(old_message)) {
+    // inline keyboard can be edited; ephemeral messages have no edit date, but can be edited too
     bool reply_markup_changed =
         ((old_message->reply_markup == nullptr) != (new_message->reply_markup == nullptr)) ||
         (old_message->reply_markup != nullptr && *old_message->reply_markup != *new_message->reply_markup);
@@ -32920,7 +32964,8 @@ bool MessagesManager::update_message(Dialog *d, Message *old_message, unique_ptr
     send_update_message_interaction_info(dialog_id, old_message);
   }
 
-  if (is_edited && !td_->auth_manager_->is_bot()) {
+  if (is_edited && (!td_->auth_manager_->is_bot() || is_ephemeral_message(old_message))) {
+    // bots receive updateMessageEdited for other messages from on_message_edited
     send_update_message_edited(dialog_id, old_message);
   }
 
@@ -33471,8 +33516,9 @@ void MessagesManager::fix_new_dialog(Dialog *d, unique_ptr<DraftMessage> &&draft
   if (d->has_active_group_call && !d->active_group_call_id.is_valid() && !td_->auth_manager_->is_bot()) {
     repair_dialog_active_group_call_id(dialog_id);
   }
-  d->notification_settings.fix_mute_until(td_->auth_manager_->is_bot());
-  if (d->notification_settings.mute_until != 0) {
+  if (td_->auth_manager_->is_bot() || d->notification_settings.use_default_mute_until) {
+    d->notification_settings.mute_until = 0;
+  } else if (d->notification_settings.mute_until != 0) {
     schedule_dialog_unmute(dialog_id, false, d->notification_settings.mute_until, G()->unix_time());
   }
   if (d->notification_info != nullptr && d->notification_info->pinned_message_notification_message_id_.is_valid()) {
