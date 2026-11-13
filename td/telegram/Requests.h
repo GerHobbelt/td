@@ -358,9 +358,17 @@ class Requests {
 
   void on_request(uint64 id, td_api::fixRichMessageWithAi &request);
 
+  void on_request(uint64 id, td_api::fixRecognizedTextWithAi &request);
+
+  void on_request(uint64 id, td_api::fixRecognizedRichMessageWithAi &request);
+
   void on_request(uint64 id, const td_api::recognizeSpeech &request);
 
   void on_request(uint64 id, const td_api::rateSpeechRecognition &request);
+
+  void on_request(uint64 id, td_api::recognizeSpeechInFile &request);
+
+  void on_request(uint64 id, const td_api::getSpeechRecognitionLanguages &request);
 
   void on_request(uint64 id, const td_api::getFile &request);
 
@@ -460,6 +468,8 @@ class Requests {
 
   void on_request(uint64 id, const td_api::getCommunityFullInfo &request);
 
+  void on_request(uint64 id, const td_api::getJoinedCommunities &request);
+
   void on_request(uint64 id, td_api::createCommunity &request);
 
   void on_request(uint64 id, td_api::setCommunityName &request);
@@ -467,6 +477,10 @@ class Requests {
   void on_request(uint64 id, const td_api::setCommunityPhoto &request);
 
   void on_request(uint64 id, const td_api::setCommunityPermissions &request);
+
+  void on_request(uint64 id, const td_api::addCommunityChat &request);
+
+  void on_request(uint64 id, const td_api::removeCommunityChat &request);
 
   void on_request(uint64 id, const td_api::deleteCommunity &request);
 
@@ -825,6 +839,8 @@ class Requests {
   void on_request(uint64 id, td_api::editStory &request);
 
   void on_request(uint64 id, const td_api::editStoryCover &request);
+
+  void on_request(uint64 id, td_api::editStoryMusic &request);
 
   void on_request(uint64 id, td_api::setStoryPrivacySettings &request);
 

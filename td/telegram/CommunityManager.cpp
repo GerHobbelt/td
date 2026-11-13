@@ -117,6 +117,48 @@ class GetFullCommunityQuery final : public Td::ResultHandler {
   }
 };
 
+class GetJoinedCommunitiesQuery final : public Td::ResultHandler {
+  Promise<td_api::object_ptr<td_api::communities>> promise_;
+
+ public:
+  explicit GetJoinedCommunitiesQuery(Promise<td_api::object_ptr<td_api::communities>> &&promise)
+      : promise_(std::move(promise)) {
+  }
+
+  void send() {
+    send_query(G()->net_query_creator().create(telegram_api::communities_getJoinedCommunities()));
+  }
+
+  void on_result(BufferSlice packet) final {
+    auto result_ptr = fetch_result<telegram_api::communities_getJoinedCommunities>(packet);
+    if (result_ptr.is_error()) {
+      return on_error(result_ptr.move_as_error());
+    }
+
+    auto chats_ptr = result_ptr.move_as_ok();
+    LOG(INFO) << "Receive result for GetJoinedCommunitiesQuery: " << to_string(chats_ptr);
+    switch (chats_ptr->get_id()) {
+      case telegram_api::messages_chats::ID: {
+        auto chats = telegram_api::move_object_as<telegram_api::messages_chats>(chats_ptr);
+        td_->community_manager_->on_get_joined_communities(std::move(chats->chats_), std::move(promise_));
+        break;
+      }
+      case telegram_api::messages_chatsSlice::ID: {
+        LOG(ERROR) << "Receive chatsSlice in result of GetJoinedCommunitiesQuery";
+        auto chats = telegram_api::move_object_as<telegram_api::messages_chatsSlice>(chats_ptr);
+        td_->community_manager_->on_get_joined_communities(std::move(chats->chats_), std::move(promise_));
+        break;
+      }
+      default:
+        UNREACHABLE();
+    }
+  }
+
+  void on_error(Status status) final {
+    promise_.set_error(std::move(status));
+  }
+};
+
 class CreateCommunityQuery final : public Td::ResultHandler {
   Promise<td_api::object_ptr<td_api::communityId>> promise_;
   DialogId dialog_id_;
@@ -224,6 +266,44 @@ class EditCommunityDefaultBannedRightsQuery final : public Td::ResultHandler {
     if (status.message() == "CHAT_NOT_MODIFIED" && !td_->auth_manager_->is_bot()) {
       return promise_.set_value(Unit());
     }
+    promise_.set_error(std::move(status));
+  }
+};
+
+class ToggleCommunityPeerLinkQuery final : public Td::ResultHandler {
+  Promise<Unit> promise_;
+  CommunityId community_id_;
+  DialogId dialog_id_;
+
+ public:
+  explicit ToggleCommunityPeerLinkQuery(Promise<Unit> &&promise) : promise_(std::move(promise)) {
+  }
+
+  void send(CommunityId community_id, DialogId dialog_id, bool is_deleted, bool is_hidden) {
+    community_id_ = community_id;
+    dialog_id_ = dialog_id;
+    auto input_community = td_->community_manager_->get_input_community(community_id);
+    CHECK(input_community != nullptr);
+    auto input_peer = td_->dialog_manager_->get_input_peer(dialog_id, AccessRights::Read);
+    CHECK(input_peer != nullptr);
+    send_query(G()->net_query_creator().create(
+        telegram_api::communities_togglePeerLink(0, !is_deleted && !is_hidden, !is_deleted && is_hidden, is_deleted,
+                                                 std::move(input_community), std::move(input_peer)),
+        {{community_id}}));
+  }
+
+  void on_result(BufferSlice packet) final {
+    auto result_ptr = fetch_result<telegram_api::communities_togglePeerLink>(packet);
+    if (result_ptr.is_error()) {
+      return on_error(result_ptr.move_as_error());
+    }
+
+    LOG(INFO) << "Receive result for ToggleCommunityPeerLinkQuery: " << result_ptr.ok();
+    td_->community_manager_->on_change_community_dialogs(community_id_, std::move(promise_));
+  }
+
+  void on_error(Status status) final {
+    td_->dialog_manager_->on_get_dialog_error(dialog_id_, status, "ToggleCommunityPeerLinkQuery");
     promise_.set_error(std::move(status));
   }
 };
@@ -1155,6 +1235,31 @@ void CommunityManager::on_get_community_full(telegram_api::object_ptr<telegram_a
   update_community_full(community_full, community_id, "on_get_community_full");
 }
 
+void CommunityManager::get_joined_communities(Promise<td_api::object_ptr<td_api::communities>> &&promise) {
+  td_->create_handler<GetJoinedCommunitiesQuery>(std::move(promise))->send();
+}
+
+void CommunityManager::on_get_joined_communities(vector<telegram_api::object_ptr<telegram_api::Chat>> &&chats,
+                                                 Promise<td_api::object_ptr<td_api::communities>> &&promise) {
+  vector<CommunityId> community_ids;
+  for (auto &chat : chats) {
+    if (chat->get_id() == telegram_api::community::ID) {
+      community_ids.push_back(CommunityId(static_cast<const telegram_api::community *>(chat.get())->id_));
+    } else {
+      LOG(ERROR) << "Receive " << to_string(chat) << " as a joined community";
+    }
+  }
+  td_->chat_manager_->on_get_chats(std::move(chats), "on_get_joined_communities");
+
+  auto result = td_api::make_object<td_api::communities>();
+  for (auto community_id : community_ids) {
+    if (have_community(community_id)) {
+      result->community_ids_.push_back(get_community_id_object(community_id, "on_get_joined_communities"));
+    }
+  }
+  promise.set_value(std::move(result));
+}
+
 void CommunityManager::update_community_full(CommunityFull *community_full, CommunityId community_id,
                                              const char *source, bool from_database) {
   CHECK(community_full != nullptr);
@@ -1280,6 +1385,61 @@ void CommunityManager::set_community_permissions(CommunityId community_id,
 
   td_->create_handler<EditCommunityDefaultBannedRightsQuery>(std::move(promise))
       ->send(community_id, RestrictedRights(permissions));
+}
+
+void CommunityManager::add_community_dialog(CommunityId community_id, DialogId dialog_id, bool is_hidden,
+                                            Promise<Unit> &&promise) {
+  if (get_community(community_id) == nullptr) {
+    return promise.set_error(400, "Community not found");
+  }
+  TRY_STATUS_PROMISE(
+      promise, td_->dialog_manager_->check_dialog_access(dialog_id, false, AccessRights::Read, "add_community_dialog"));
+  if (!is_dialog_owner(dialog_id)) {
+    return promise.set_error(400, "Have not enough rights");
+  }
+  td_->create_handler<ToggleCommunityPeerLinkQuery>(std::move(promise))
+      ->send(community_id, dialog_id, false, is_hidden);
+}
+
+bool CommunityManager::is_dialog_owner(DialogId dialog_id) const {
+  switch (dialog_id.get_type()) {
+    case DialogType::User: {
+      auto r_bot_data = td_->user_manager_->get_bot_data(dialog_id.get_user_id());
+      return r_bot_data.is_ok() && r_bot_data.ok().can_be_edited;
+    }
+    case DialogType::Chat:
+      return td_->chat_manager_->get_chat_status(dialog_id.get_chat_id()).is_creator();
+    case DialogType::Channel:
+      return td_->chat_manager_->get_channel_status(dialog_id.get_channel_id()).is_creator();
+    case DialogType::SecretChat:
+    case DialogType::None:
+    default:
+      return false;
+  }
+}
+
+void CommunityManager::remove_community_dialog(CommunityId community_id, DialogId dialog_id, Promise<Unit> &&promise) {
+  const auto *c = get_community(community_id);
+  if (c == nullptr) {
+    return promise.set_error(400, "Community not found");
+  }
+  TRY_STATUS_PROMISE(promise, td_->dialog_manager_->check_dialog_access(dialog_id, false, AccessRights::Read,
+                                                                        "remove_community_dialog"));
+  if (!get_community_status(c).can_manage_linked_peers_as_administrator() && !is_dialog_owner(dialog_id)) {
+    return promise.set_error(400, "Have not enough rights");
+  }
+  td_->create_handler<ToggleCommunityPeerLinkQuery>(std::move(promise))->send(community_id, dialog_id, true, false);
+}
+
+void CommunityManager::on_change_community_dialogs(CommunityId community_id, Promise<Unit> &&promise) {
+  TRY_STATUS_PROMISE(promise, G()->close_status());
+  if (get_community_full_const(community_id) == nullptr) {
+    return promise.set_value(Unit());
+  }
+  reload_community_full(community_id, PromiseCreator::lambda([promise = std::move(promise)](Result<Unit> &&) mutable {
+                          promise.set_value(Unit());
+                        }),
+                        "on_change_community_dialogs");
 }
 
 void CommunityManager::delete_community(CommunityId community_id, Promise<Unit> &&promise) {

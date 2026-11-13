@@ -2727,6 +2727,9 @@ communityChat chat_id:int53 can_view_history:Bool is_hidden:Bool = CommunityChat
 //@add_chat_request_count Number of pending requests for addition of chats to the community; 0 if the current user isn't an administrator of the community
 communityFullInfo photo:chatPhoto chats:vector<communityChat> administrator_count:int32 banned_count:int32 add_chat_request_count:int32 = CommunityFullInfo;
 
+//@description Represents a list of communities @community_ids List of community identifiers
+communities community_ids:vector<int53> = Communities;
+
 
 //@description Contains description of user rating
 //@level The level of the user; may be negative
@@ -7378,8 +7381,9 @@ storyInteractionInfo view_count:int32 forward_count:int32 reaction_count:int32 r
 //@content Content of the story
 //@areas Clickable areas to be shown on the story content
 //@caption Caption of the story
+//@music Music attached to the story; may be null if none
 //@album_ids Identifiers of story albums to which the story is added; only for manageable stories
-story id:int32 poster_chat_id:int53 poster_id:MessageSender date:int32 is_being_posted:Bool is_being_edited:Bool is_edited:Bool is_posted_to_chat_page:Bool is_visible_only_for_self:Bool can_be_added_to_album:Bool can_be_deleted:Bool can_be_edited:Bool can_be_forwarded:Bool can_be_replied:Bool can_set_privacy_settings:Bool can_toggle_is_posted_to_chat_page:Bool can_get_statistics:Bool can_get_interactions:Bool has_expired_viewers:Bool repost_info:storyRepostInfo interaction_info:storyInteractionInfo chosen_reaction_type:ReactionType privacy_settings:StoryPrivacySettings content:StoryContent areas:vector<storyArea> caption:formattedText album_ids:vector<int32> = Story;
+story id:int32 poster_chat_id:int53 poster_id:MessageSender date:int32 is_being_posted:Bool is_being_edited:Bool is_edited:Bool is_posted_to_chat_page:Bool is_visible_only_for_self:Bool can_be_added_to_album:Bool can_be_deleted:Bool can_be_edited:Bool can_be_forwarded:Bool can_be_replied:Bool can_set_privacy_settings:Bool can_toggle_is_posted_to_chat_page:Bool can_get_statistics:Bool can_get_interactions:Bool has_expired_viewers:Bool repost_info:storyRepostInfo interaction_info:storyInteractionInfo chosen_reaction_type:ReactionType privacy_settings:StoryPrivacySettings content:StoryContent areas:vector<storyArea> caption:formattedText music:audio album_ids:vector<int32> = Story;
 
 //@description Represents a list of stories
 //@total_count Approximate total number of stories found
@@ -8053,6 +8057,9 @@ speechRecognitionResultText text:string = SpeechRecognitionResult;
 
 //@description The speech recognition failed @error Recognition error. An error with a message "MSG_VOICE_TOO_LONG" is returned when media duration is too big to be recognized
 speechRecognitionResultError error:error = SpeechRecognitionResult;
+
+//@description Contains a list of probable languages of speech @language_codes IETF language tags of the languages in descending order of their probability; for example, "en-US"
+speechRecognitionLanguages language_codes:vector<string> = SpeechRecognitionLanguages;
 
 
 //@description Describes a connection of the bot with a business account
@@ -11969,6 +11976,11 @@ updateGramRevenueStatus status:gramRevenueStatus = Update;
 //@next_reset_date Point in time (Unix timestamp) when the weekly number of tries will reset; 0 if unknown
 updateSpeechRecognitionTrial max_media_duration:int32 weekly_count:int32 left_count:int32 next_reset_date:int32 = Update;
 
+//@description Speech in an audio file was partially recognized. The final result will be returned by the corresponding recognizeSpeechInFile request
+//@recognition_id Identifier of the speech recognition as specified in recognizeSpeechInFile
+//@partial_text Partially recognized text
+updateSpeechRecognitionInFile recognition_id:int64 partial_text:string = Update;
+
 //@description The levels of live story group call messages have changed @levels New description of the levels in decreasing order of groupCallMessageLevel.min_star_count
 updateGroupCallMessageLevels levels:vector<groupCallMessageLevel> = Update;
 
@@ -12791,6 +12803,9 @@ setPinnedSavedMessagesTopics saved_messages_topic_ids:vector<int53> = Ok;
 //@description Returns full information about a community @community_id Community identifier
 getCommunityFullInfo community_id:int53 = CommunityFullInfo;
 
+//@description Returns the list of communities joined by the current user
+getJoinedCommunities = Communities;
+
 //@description Creates a new community for the given chat. Returns identifier of the created community
 //@name Name of the new community
 //@chat_id Identifier of the chat in the community; only chats with owned bots and owned basic group, supergroup and channel chats are allowed;
@@ -12812,6 +12827,21 @@ setCommunityPhoto community_id:int53 photo:InputChatPhoto = Ok;
 //@community_id Identifier of the community
 //@permissions New permissions of the community
 setCommunityPermissions community_id:int53 permissions:communityPermissions = Ok;
+
+//@description Adds a chat to a community. If the current user isn't allowed to change the list of chats in the community, then a request to add the chat
+//-is sent to administrators of the community instead and the method fails with the error "COMMUNITY_REQUEST_CREATED"
+//@community_id Identifier of the community
+//@chat_id Identifier of the chat to add; only chats with owned bots and owned basic group, supergroup and channel chats are allowed;
+//-basic group chats will be automatically upgraded to supergroup chats. A community can have up to getOption("community_chat_count_max") supergroup and channel chats
+//-and up to getOption("community_bot_count_max") chats with bots; otherwise, the method fails with the error "COMMUNITY_PEERS_TOO_MUCH"
+//@is_hidden Pass true if the chat will be visible only to administrators of the community
+addCommunityChat community_id:int53 chat_id:int53 is_hidden:Bool = Ok;
+
+//@description Removes a chat from a community. Members of the chat, which aren't members of other chats in the community, will be removed from the community.
+//-Requires owner privileges in the supergroup or channel chat, or ownership of the bot for chats with bots, or can_edit_chat_list administrator right in the community
+//@community_id Identifier of the community
+//@chat_id Identifier of the chat to remove
+removeCommunityChat community_id:int53 chat_id:int53 = Ok;
 
 //@description Deletes a community; requires owner privileges @community_id Identifier of the community
 deleteCommunity community_id:int53 = Ok;
@@ -13192,6 +13222,16 @@ fixTextWithAi text:formattedText = FixedText;
 //@message The original message
 fixRichMessageWithAi message:inputRichMessage = RichMessage;
 
+//@description Fixes text received as a result of speech recognition using an AI model by correcting recognition errors and adding punctuation; must not be used in secret chats.
+//-May return an error with a message "AICOMPOSE_FLOOD_PREMIUM" if Telegram Premium is required to send further requests
+//@text The recognized text
+fixRecognizedTextWithAi text:formattedText = FormattedText;
+
+//@description Fixes a rich message with text received as a result of speech recognition using an AI model by correcting recognition errors and adding punctuation.
+//-May return an error with a message "AICOMPOSE_FLOOD_PREMIUM" if Telegram Premium is required to send further requests
+//@message The message with the recognized text
+fixRecognizedRichMessageWithAi message:inputRichMessage = RichMessage;
+
 //@description Recognizes speech in a video note or a voice note message
 //@chat_id Identifier of the chat to which the message belongs
 //@message_id Identifier of the message. Use messageProperties.can_recognize_speech to check whether the message is suitable
@@ -13202,6 +13242,15 @@ recognizeSpeech chat_id:int53 message_id:int53 = Ok;
 //@message_id Identifier of the message
 //@is_good Pass true if the speech recognition is good
 rateSpeechRecognition chat_id:int53 message_id:int53 is_good:Bool = Ok;
+
+//@description Recognizes speech in an audio file and returns the recognized text. The file must be in OGG format with Opus codec and must have size up to 1 MB.
+//-The same rules as for recognizeSpeech apply to the Telegram Premium requirement and speech recognition trial; must not be used in secret chats
+//@audio_file The audio file
+//@recognition_id Unique identifier of the speech recognition, which will be used in updateSpeechRecognitionInFile to send partially recognized text; pass 0 if partial results aren't needed
+recognizeSpeechInFile audio_file:InputFile recognition_id:int64 = Text;
+
+//@description Returns 1-3 most probable languages of speech in voice notes @chat_id Identifier of the chat; pass 0 if none
+getSpeechRecognitionLanguages chat_id:int53 = SpeechRecognitionLanguages;
 
 
 //@description Returns the list of message sender identifiers, which can be used to send messages in a chat @chat_id Chat identifier
@@ -14840,13 +14889,14 @@ canPostStory chat_id:int53 = CanPostStoryResult;
 //@content Content of the story
 //@areas Clickable rectangle areas to be shown on the story media; pass null if none
 //@caption Story caption; pass null to use an empty caption; 0-getOption("story_caption_length_max") characters; can have entities only if getOption("can_use_text_entities_in_story_caption")
+//@music Music to be attached to the story; pass null if none. The music can be up to 60 seconds long
 //@privacy_settings The privacy settings for the story; ignored for stories posted on behalf of supergroup and channel chats
 //@album_ids Identifiers of story albums to which the story will be added upon posting. An album can have up to getOption("story_album_size_max") stories
 //@active_period Period after which the story is moved to archive, in seconds; must be one of 6 * 3600, 12 * 3600, 86400, or 2 * 86400 for Telegram Premium users, and 86400 otherwise
 //@from_story_full_id Full identifier of the original story, which content was used to create the story; pass null if the story isn't repost of another story
 //@is_posted_to_chat_page Pass true to keep the story accessible after expiration
 //@protect_content Pass true if the content of the story must be protected from forwarding and screenshotting
-postStory chat_id:int53 content:InputStoryContent areas:inputStoryAreas caption:formattedText privacy_settings:StoryPrivacySettings album_ids:vector<int32> active_period:int32 from_story_full_id:storyFullId is_posted_to_chat_page:Bool protect_content:Bool = Story;
+postStory chat_id:int53 content:InputStoryContent areas:inputStoryAreas caption:formattedText music:inputAudio privacy_settings:StoryPrivacySettings album_ids:vector<int32> active_period:int32 from_story_full_id:storyFullId is_posted_to_chat_page:Bool protect_content:Bool = Story;
 
 //@description Starts a new live story on behalf of a chat; requires can_post_stories administrator right for channel chats
 //@chat_id Identifier of the chat that will start the live story. Pass Saved Messages chat identifier when starting a live story on behalf of the current user, or a channel chat identifier
@@ -14870,6 +14920,12 @@ editStory story_poster_chat_id:int53 story_id:int32 content:InputStoryContent ar
 //@story_id Identifier of the story to edit
 //@cover_frame_timestamp New timestamp of the frame, which will be used as video thumbnail
 editStoryCover story_poster_chat_id:int53 story_id:int32 cover_frame_timestamp:double = Ok;
+
+//@description Changes music attached to a story. Can be called only if story.can_be_edited == true and the story isn't being edited now
+//@story_poster_chat_id Identifier of the chat that posted the story
+//@story_id Identifier of the story to edit
+//@music The new music; pass null to remove music from the story. The music can be up to 60 seconds long
+editStoryMusic story_poster_chat_id:int53 story_id:int32 music:inputAudio = Ok;
 
 //@description Changes privacy settings of a story. The method can be called only for stories posted on behalf of the current user and if story.can_set_privacy_settings == true
 //@story_id Identifier of the story

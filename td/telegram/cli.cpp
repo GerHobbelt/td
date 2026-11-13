@@ -35,6 +35,7 @@
 #include "td/utils/OptionParser.h"
 #include "td/utils/port/detail/ThreadIdGuard.h"
 #include "td/utils/port/FileFd.h"
+#include "td/utils/port/path.h"
 #include "td/utils/port/PollFlags.h"
 #include "td/utils/port/signals.h"
 #include "td/utils/port/Stat.h"
@@ -1226,6 +1227,13 @@ class CliClient final : public Actor {
       return td_api::make_object<td_api::storyFullId>(reposted_story_chat_id_, reposted_story_id_);
     }
     return nullptr;
+  }
+
+  td_api::object_ptr<td_api::inputAudio> get_story_music() const {
+    if (story_music_.empty()) {
+      return nullptr;
+    }
+    return as_input_audio(story_music_);
   }
 
   static int64 as_saved_messages_topic_id(int64 saved_messages_topic_id) {
@@ -3904,6 +3912,16 @@ class CliClient final : public Actor {
       } else {
         LOG(ERROR) << "Wrong permissions size, expected " << EXPECTED_SIZE;
       }
+    } else if (op == "acc" || op == "acch") {
+      CommunityId community_id;
+      ChatId chat_id;
+      get_args(args, community_id, chat_id);
+      send_request(td_api::make_object<td_api::addCommunityChat>(community_id, chat_id, op == "acch"));
+    } else if (op == "rcc") {
+      CommunityId community_id;
+      ChatId chat_id;
+      get_args(args, community_id, chat_id);
+      send_request(td_api::make_object<td_api::removeCommunityChat>(community_id, chat_id));
     } else if (op == "DeleteCommunity") {
       CommunityId community_id;
       get_args(args, community_id);
@@ -4158,7 +4176,7 @@ class CliClient final : public Actor {
       send_request(td_api::make_object<td_api::searchChatMessages>(search_chat_id_, get_message_topic_id(), "", nullptr,
                                                                    0, 0, 100, as_search_messages_filter("pvi")));
     } else if (op == "Search" || op == "SearchA" || op == "SearchM" || op == "SearchP" || op == "SearchG" ||
-               begins_with(op, "SearchC")) {
+               (begins_with(op, "SearchC") && op != "SearchChatPhoto")) {
       string query;
       string limit;
       string filter;
@@ -5185,6 +5203,8 @@ class CliClient final : public Actor {
       CommunityId community_id;
       get_args(args, community_id);
       send_request(td_api::make_object<td_api::getCommunityFullInfo>(community_id));
+    } else if (op == "gjc") {
+      send_request(td_api::make_object<td_api::getJoinedCommunities>());
     } else if (op == "open") {
       ChatId chat_id;
       get_args(args, chat_id);
@@ -5421,6 +5441,14 @@ class CliClient final : public Actor {
       string message;
       get_args(args, message);
       send_request(td_api::make_object<td_api::fixRichMessageWithAi>(as_input_rich_message(message)));
+    } else if (op == "frtwa") {
+      string text;
+      get_args(args, text);
+      send_request(td_api::make_object<td_api::fixRecognizedTextWithAi>(as_formatted_text(text)));
+    } else if (op == "frrmwa") {
+      string message;
+      get_args(args, message);
+      send_request(td_api::make_object<td_api::fixRecognizedRichMessageWithAi>(as_input_rich_message(message)));
     } else if (op == "rs") {
       ChatId chat_id;
       MessageId message_id;
@@ -5432,6 +5460,15 @@ class CliClient final : public Actor {
       bool is_good;
       get_args(args, chat_id, message_id, is_good);
       send_request(td_api::make_object<td_api::rateSpeechRecognition>(chat_id, message_id, is_good));
+    } else if (op == "rsif") {
+      string audio_file;
+      int64 recognition_id;
+      get_args(args, audio_file, recognition_id);
+      send_request(td_api::make_object<td_api::recognizeSpeechInFile>(as_input_file(audio_file), recognition_id));
+    } else if (op == "gsrl") {
+      ChatId chat_id;
+      get_args(args, chat_id);
+      send_request(td_api::make_object<td_api::getSpeechRecognitionLanguages>(chat_id));
     } else if (op == "gf") {
       FileId file_id;
       get_args(args, file_id);
@@ -6254,6 +6291,8 @@ class CliClient final : public Actor {
       send_request(td_api::make_object<td_api::canPostStory>(chat_id));
     } else if (op == "srsfi") {
       get_args(args, reposted_story_chat_id_, reposted_story_id_);
+    } else if (op == "ssmu") {
+      story_music_ = args;
     } else if (op == "psp" || op == "pspp") {
       ChatId chat_id;
       string photo;
@@ -6266,8 +6305,8 @@ class CliClient final : public Actor {
       send_request(td_api::make_object<td_api::postStory>(
           chat_id,
           td_api::make_object<td_api::inputStoryContentPhoto>(as_input_file(photo), get_added_sticker_file_ids()),
-          areas, get_caption(), rules, to_integers<int32>(album_ids), active_period ? active_period : 86400,
-          get_reposted_story_full_id(), op == "pspp", protect_content));
+          areas, get_caption(), get_story_music(), rules, to_integers<int32>(album_ids),
+          active_period ? active_period : 86400, get_reposted_story_full_id(), op == "pspp", protect_content));
     } else if (op == "psv" || op == "psvp") {
       ChatId chat_id;
       string video;
@@ -6282,8 +6321,8 @@ class CliClient final : public Actor {
           chat_id,
           td_api::make_object<td_api::inputStoryContentVideo>(as_input_file(video), get_added_sticker_file_ids(),
                                                               duration, 0.5, true),
-          areas, get_caption(), rules, to_integers<int32>(album_ids), active_period ? active_period : 86400,
-          get_reposted_story_full_id(), op == "psvp", protect_content));
+          areas, get_caption(), get_story_music(), rules, to_integers<int32>(album_ids),
+          active_period ? active_period : 86400, get_reposted_story_full_id(), op == "psvp", protect_content));
     } else if (op == "sls" || op == "slsr") {
       ChatId chat_id;
       StoryPrivacySettings rules;
@@ -6326,6 +6365,13 @@ class CliClient final : public Actor {
       double cover_frame_timetamp;
       get_args(args, story_poster_chat_id, story_id, cover_frame_timetamp);
       send_request(td_api::make_object<td_api::editStoryCover>(story_poster_chat_id, story_id, cover_frame_timetamp));
+    } else if (op == "esmu") {
+      ChatId story_poster_chat_id;
+      StoryId story_id;
+      string music;
+      get_args(args, story_poster_chat_id, story_id, music);
+      send_request(td_api::make_object<td_api::editStoryMusic>(story_poster_chat_id, story_id,
+                                                               music.empty() ? nullptr : as_input_audio(music)));
     } else if (op == "ssps") {
       StoryId story_id;
       StoryPrivacySettings rules;
@@ -9476,6 +9522,7 @@ class CliClient final : public Actor {
   StoryId reply_story_id_;
   ChatId reposted_story_chat_id_;
   StoryId reposted_story_id_;
+  string story_music_;
   string link_preview_url_;
   bool link_preview_is_disabled_ = false;
   bool link_preview_force_small_media_ = false;
@@ -9602,6 +9649,8 @@ void main(int argc, char **argv) {
       combined_log.set_first(&ts_log);
     }
   });
+  options.add_checked_option('C', "working-directory", "Change working directory",
+                             [&](Slice directory) { return chdir(directory.str()); });
   options.add_option('W', "", "Preload chat list", [&] { get_chat_list = true; });
   options.add_option('n', "disable-network", "Disable network", [&] { disable_network = true; });
   options.add_checked_option('\0', "api-id", "Set Telegram API ID", OptionParser::parse_integer(api_id));
