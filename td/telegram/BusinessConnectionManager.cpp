@@ -39,6 +39,7 @@
 #include "td/telegram/td_api.h"
 #include "td/telegram/telegram_api.h"
 #include "td/telegram/ToDoList.h"
+#include "td/telegram/UpdatesManager.h"
 #include "td/telegram/UserId.h"
 #include "td/telegram/UserManager.h"
 
@@ -777,6 +778,7 @@ class TransferBusinessStarsQuery final : public Td::ResultHandler {
     switch (payment_result->get_id()) {
       case telegram_api::payments_paymentResult::ID: {
         auto result = telegram_api::move_object_as<telegram_api::payments_paymentResult>(payment_result);
+        td_->updates_manager_->process_updates_users_and_chats(result->updates_.get());
         promise_.set_value(Unit());
         break;
       }
@@ -1161,6 +1163,10 @@ Result<InputMessageContent> BusinessConnectionManager::process_input_message_con
   auto message_content_id = input_message_content->get_id();
   if (message_content_id == td_api::inputMessageForwarded::ID) {
     return Status::Error(400, "Can't forward messages as business");
+  }
+  if (message_content_id == td_api::inputMessageWidget::ID ||
+      message_content_id == td_api::inputMessageSharedWidget::ID) {
+    return Status::Error(400, "Can't send widgets as business");
   }
   return get_input_message_content(td_->dialog_manager_->get_my_dialog_id(), std::move(input_message_content), td_,
                                    true);
