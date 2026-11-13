@@ -6006,10 +6006,9 @@ void MessagesManager::update_dialog_unmute_timeout(Dialog *d, bool &old_use_defa
 
   schedule_dialog_unmute(d->dialog_id, new_use_default, new_mute_until, G()->unix_time());
 
-  auto scope = td_->dialog_manager_->get_dialog_notification_setting_scope(d->dialog_id);
-  auto scope_mute_until = td_->notification_settings_manager_->get_scope_mute_until(scope);
-  bool was_muted = (old_use_default ? scope_mute_until : old_mute_until) != 0;
-  bool is_muted = (new_use_default ? scope_mute_until : new_mute_until) != 0;
+  auto default_mute_until = td_->notification_settings_manager_->get_dialog_default_mute_until(d->dialog_id);
+  bool was_muted = (old_use_default ? default_mute_until : old_mute_until) != 0;
+  bool is_muted = (new_use_default ? default_mute_until : new_mute_until) != 0;
   if (was_muted != is_muted) {
     update_dialog_muted_unread_count(d, is_muted, "update_dialog_unmute_timeout");
   }
@@ -6052,6 +6051,16 @@ void MessagesManager::on_update_notification_scope_is_muted(NotificationSettings
     // just in case
     return;
   }
+
+  auto is_affected_dialog = [&](const Dialog *d) {
+    if (!need_unread_counter(d->order) || !d->notification_settings.use_default_mute_until ||
+        td_->dialog_manager_->get_dialog_notification_setting_scope(d->dialog_id) != scope) {
+      return false;
+    }
+    auto community_settings =
+        td_->notification_settings_manager_->get_dialog_community_notification_settings(d->dialog_id);
+    return community_settings == nullptr || community_settings->use_default_mute_until;
+  };
   if (G()->use_message_database()) {
     std::unordered_map<DialogListId, int32, DialogListIdHash> delta;
     std::unordered_map<DialogListId, int32, DialogListIdHash> total_count;
@@ -6059,8 +6068,7 @@ void MessagesManager::on_update_notification_scope_is_muted(NotificationSettings
     std::unordered_set<DialogListId, DialogListIdHash> dialog_list_ids;
     dialogs_.foreach([&](const DialogId &dialog_id, unique_ptr<Dialog> &dialog) {
       Dialog *d = dialog.get();
-      if (need_unread_counter(d->order) && d->notification_settings.use_default_mute_until &&
-          td_->dialog_manager_->get_dialog_notification_setting_scope(d->dialog_id) == scope) {
+      if (is_affected_dialog(d)) {
         int32 unread_count = d->server_unread_count + d->local_unread_count;
         if (unread_count != 0) {
           for (auto dialog_list_id : get_dialog_list_ids(d)) {
@@ -6104,8 +6112,7 @@ void MessagesManager::on_update_notification_scope_is_muted(NotificationSettings
   if (td_->dialog_filter_manager_->have_dialog_filters()) {
     dialogs_.foreach([&](const DialogId &dialog_id, unique_ptr<Dialog> &dialog) {
       Dialog *d = dialog.get();
-      if (need_unread_counter(d->order) && d->notification_settings.use_default_mute_until &&
-          td_->dialog_manager_->get_dialog_notification_setting_scope(d->dialog_id) == scope) {
+      if (is_affected_dialog(d)) {
         update_dialog_lists(d, get_dialog_positions(d), true, false, "on_update_notification_scope_is_muted");
       }
     });
@@ -6114,11 +6121,97 @@ void MessagesManager::on_update_notification_scope_is_muted(NotificationSettings
   if (is_muted) {
     dialogs_.foreach([&](const DialogId &dialog_id, unique_ptr<Dialog> &dialog) {
       Dialog *d = dialog.get();
-      if (need_unread_counter(d->order) && d->notification_settings.use_default_mute_until &&
-          td_->dialog_manager_->get_dialog_notification_setting_scope(d->dialog_id) == scope) {
+      if (is_affected_dialog(d)) {
         remove_all_dialog_notifications(d, false, "on_update_notification_scope_is_muted");
       }
     });
+  }
+}
+
+void MessagesManager::on_update_dialog_community_notification_settings(DialogId dialog_id, CommunityId community_id,
+                                                                       const DialogNotificationSettings &old_settings,
+                                                                       const DialogNotificationSettings &new_settings) {
+  if (td_->auth_manager_->is_bot()) {
+    // just in case
+    return;
+  }
+
+  // the chat must be loaded from the database, because unread chat counters include it
+  Dialog *d = get_dialog_force(dialog_id, "on_update_dialog_community_notification_settings");
+  if (d == nullptr || td_->dialog_manager_->get_dialog_linked_community_id(dialog_id) != community_id) {
+    return;
+  }
+  on_dialog_default_notification_settings_changed(d, old_settings.is_synchronized ? &old_settings : nullptr,
+                                                  new_settings.is_synchronized ? &new_settings : nullptr,
+                                                  "on_update_dialog_community_notification_settings");
+}
+
+void MessagesManager::on_update_dialog_linked_community_id(DialogId dialog_id, CommunityId old_linked_community_id) {
+  if (td_->auth_manager_->is_bot()) {
+    return;
+  }
+
+  // the chat must be loaded from the database, because unread chat counters include it
+  Dialog *d = get_dialog_force(dialog_id, "on_update_dialog_linked_community_id");
+  if (d == nullptr) {
+    return;
+  }
+
+  const DialogNotificationSettings *old_community_settings = nullptr;
+  if (old_linked_community_id.is_valid()) {
+    old_community_settings = td_->community_manager_->get_community_notification_settings(old_linked_community_id);
+  }
+  on_dialog_default_notification_settings_changed(
+      d, old_community_settings,
+      td_->notification_settings_manager_->get_dialog_community_notification_settings(dialog_id),
+      "on_update_dialog_linked_community_id");
+}
+
+void MessagesManager::on_dialog_default_notification_settings_changed(
+    Dialog *d, const DialogNotificationSettings *old_community_settings,
+    const DialogNotificationSettings *new_community_settings, const char *source) {
+  if (old_community_settings == new_community_settings) {
+    return;
+  }
+
+  auto dialog_id = d->dialog_id;
+  auto notification_settings_manager = td_->notification_settings_manager_.get();
+  if (d->notification_settings.use_default_mute_until) {
+    bool was_muted =
+        notification_settings_manager->get_dialog_default_mute_until(dialog_id, old_community_settings) != 0;
+    bool is_muted =
+        notification_settings_manager->get_dialog_default_mute_until(dialog_id, new_community_settings) != 0;
+    if (was_muted != is_muted) {
+      update_dialog_muted_unread_count(d, is_muted, source);
+      if (td_->dialog_filter_manager_->have_dialog_filters()) {
+        update_dialog_lists(d, get_dialog_positions(d), true, false, source);
+      }
+      if (is_muted) {
+        remove_all_dialog_notifications(d, false, source);
+      }
+    }
+  }
+  if (d->notification_settings.use_default_disable_pinned_message_notifications &&
+      !notification_settings_manager->get_dialog_default_disable_pinned_message_notifications(dialog_id,
+                                                                                              old_community_settings) &&
+      notification_settings_manager->get_dialog_default_disable_pinned_message_notifications(dialog_id,
+                                                                                             new_community_settings) &&
+      d->notification_info != nullptr && d->notification_info->mention_notification_group_.is_valid() &&
+      d->notification_info->pinned_message_notification_message_id_.is_valid()) {
+    remove_dialog_pinned_message_notification(d, source);
+  }
+  if (d->notification_settings.use_default_disable_mention_notifications) {
+    bool were_disabled = notification_settings_manager->get_dialog_default_disable_mention_notifications(
+        dialog_id, old_community_settings);
+    bool are_disabled = notification_settings_manager->get_dialog_default_disable_mention_notifications(
+        dialog_id, new_community_settings);
+    if (were_disabled != are_disabled) {
+      if (were_disabled) {
+        update_dialog_mention_notification_count(d);
+      } else {
+        remove_dialog_mention_notifications(d);
+      }
+    }
   }
 }
 
@@ -12526,7 +12619,11 @@ void MessagesManager::remove_scope_pinned_message_notifications(NotificationSett
         d->notification_info->mention_notification_group_.is_valid() &&
         d->notification_info->pinned_message_notification_message_id_.is_valid() &&
         td_->dialog_manager_->get_dialog_notification_setting_scope(dialog_id) == scope) {
-      remove_dialog_pinned_message_notification(d, "remove_scope_pinned_message_notifications");
+      auto community_settings =
+          td_->notification_settings_manager_->get_dialog_community_notification_settings(dialog_id);
+      if (community_settings == nullptr || community_settings->use_default_disable_pinned_message_notifications) {
+        remove_dialog_pinned_message_notification(d, "remove_scope_pinned_message_notifications");
+      }
     }
   });
 }
@@ -12538,6 +12635,11 @@ void MessagesManager::on_update_scope_mention_notifications(NotificationSettings
     Dialog *d = dialog.get();
     if (d->notification_settings.use_default_disable_mention_notifications &&
         td_->dialog_manager_->get_dialog_notification_setting_scope(dialog_id) == scope) {
+      auto community_settings =
+          td_->notification_settings_manager_->get_dialog_community_notification_settings(dialog_id);
+      if (community_settings != nullptr && !community_settings->use_default_disable_mention_notifications) {
+        return;
+      }
       if (!disable_mention_notifications) {
         update_dialog_mention_notification_count(d);
       } else {
@@ -16578,8 +16680,7 @@ int32 MessagesManager::get_dialog_mute_until(const Dialog *d) const {
   CHECK(!td_->auth_manager_->is_bot());
   CHECK(d != nullptr);
   if (d->notification_settings.use_default_mute_until) {
-    auto scope = td_->dialog_manager_->get_dialog_notification_setting_scope(d->dialog_id);
-    return td_->notification_settings_manager_->get_scope_mute_until(scope);
+    return td_->notification_settings_manager_->get_dialog_default_mute_until(d->dialog_id);
   } else {
     return d->notification_settings.mute_until;
   }
@@ -16593,8 +16694,7 @@ bool MessagesManager::is_dialog_pinned_message_notifications_disabled(const Dial
   CHECK(!td_->auth_manager_->is_bot());
   CHECK(d != nullptr);
   if (d->notification_settings.use_default_disable_pinned_message_notifications) {
-    auto scope = td_->dialog_manager_->get_dialog_notification_setting_scope(d->dialog_id);
-    return td_->notification_settings_manager_->get_scope_disable_pinned_message_notifications(scope);
+    return td_->notification_settings_manager_->get_dialog_default_disable_pinned_message_notifications(d->dialog_id);
   }
 
   return d->notification_settings.disable_pinned_message_notifications;
@@ -16604,8 +16704,7 @@ bool MessagesManager::is_dialog_mention_notifications_disabled(const Dialog *d) 
   CHECK(!td_->auth_manager_->is_bot());
   CHECK(d != nullptr);
   if (d->notification_settings.use_default_disable_mention_notifications) {
-    auto scope = td_->dialog_manager_->get_dialog_notification_setting_scope(d->dialog_id);
-    return td_->notification_settings_manager_->get_scope_disable_mention_notifications(scope);
+    return td_->notification_settings_manager_->get_dialog_default_disable_mention_notifications(d->dialog_id);
   }
 
   return d->notification_settings.disable_mention_notifications;
@@ -17486,8 +17585,7 @@ unique_ptr<DraftMessage> MessagesManager::get_dialog_draft_message(DialogId dial
 std::pair<bool, int32> MessagesManager::get_dialog_mute_until(DialogId dialog_id, const Dialog *d) const {
   CHECK(!td_->auth_manager_->is_bot());
   if (d == nullptr || !d->notification_settings.is_synchronized) {
-    auto scope = td_->dialog_manager_->get_dialog_notification_setting_scope(dialog_id);
-    return {false, td_->notification_settings_manager_->get_scope_mute_until(scope)};
+    return {false, td_->notification_settings_manager_->get_dialog_default_mute_until(dialog_id)};
   }
 
   return {true, get_dialog_mute_until(d)};
@@ -17497,8 +17595,7 @@ int64 MessagesManager::get_dialog_notification_ringtone_id(DialogId dialog_id, c
   CHECK(!td_->auth_manager_->is_bot());
   if (d == nullptr || !d->notification_settings.is_synchronized ||
       is_notification_sound_default(d->notification_settings.sound)) {
-    auto scope = td_->dialog_manager_->get_dialog_notification_setting_scope(dialog_id);
-    return get_notification_sound_ringtone_id(td_->notification_settings_manager_->get_scope_notification_sound(scope));
+    return td_->notification_settings_manager_->get_dialog_default_notification_ringtone_id(dialog_id);
   }
 
   return get_notification_sound_ringtone_id(d->notification_settings.sound);
@@ -17515,10 +17612,9 @@ StoryNotificationSettings MessagesManager::get_story_notification_settings(Dialo
   if (d == nullptr || !d->notification_settings.is_synchronized) {
     need_dialog_settings = true;
   }
-  auto scope = td_->dialog_manager_->get_dialog_notification_setting_scope(dialog_id);
   if (need_dialog_settings || d->notification_settings.use_default_mute_stories) {
     bool use_default;
-    std::tie(use_default, are_muted) = td_->notification_settings_manager_->get_scope_mute_stories(scope);
+    std::tie(use_default, are_muted) = td_->notification_settings_manager_->get_dialog_default_mute_stories(dialog_id);
     if (use_default) {
       auto is_top_dialog = td_->top_dialog_manager_->is_top_dialog(TopDialogCategory::Correspondent, 5, dialog_id);
       if (is_top_dialog == -1) {
@@ -17531,13 +17627,12 @@ StoryNotificationSettings MessagesManager::get_story_notification_settings(Dialo
     are_muted = d->notification_settings.mute_stories;
   }
   if (need_dialog_settings || d->notification_settings.use_default_hide_story_sender) {
-    hide_sender = td_->notification_settings_manager_->get_scope_hide_story_sender(scope);
+    hide_sender = td_->notification_settings_manager_->get_dialog_default_hide_story_sender(dialog_id);
   } else {
     hide_sender = d->notification_settings.hide_story_sender;
   }
   if (need_dialog_settings || is_notification_sound_default(d->notification_settings.story_sound)) {
-    ringtone_id = get_notification_sound_ringtone_id(
-        td_->notification_settings_manager_->get_scope_story_notification_sound(scope));
+    ringtone_id = td_->notification_settings_manager_->get_dialog_default_story_notification_ringtone_id(dialog_id);
   } else {
     ringtone_id = get_notification_sound_ringtone_id(d->notification_settings.story_sound);
   }
@@ -26012,8 +26107,7 @@ bool MessagesManager::get_dialog_show_preview(const Dialog *d) const {
   CHECK(!td_->auth_manager_->is_bot());
   CHECK(d != nullptr);
   if (d->notification_settings.use_default_show_preview) {
-    auto scope = td_->dialog_manager_->get_dialog_notification_setting_scope(d->dialog_id);
-    return td_->notification_settings_manager_->get_scope_show_preview(scope);
+    return td_->notification_settings_manager_->get_dialog_default_show_preview(d->dialog_id);
   } else {
     return d->notification_settings.show_preview;
   }
@@ -26032,8 +26126,7 @@ bool MessagesManager::is_message_preview_enabled(const Dialog *d, const Message 
   }
   d = get_dialog_force(sender_dialog_id, "is_message_preview_enabled");
   if (d == nullptr) {
-    auto scope = td_->dialog_manager_->get_dialog_notification_setting_scope(sender_dialog_id);
-    return td_->notification_settings_manager_->get_scope_show_preview(scope);
+    return td_->notification_settings_manager_->get_dialog_default_show_preview(sender_dialog_id);
   }
   return get_dialog_show_preview(d);
 }
@@ -33378,10 +33471,8 @@ void MessagesManager::fix_new_dialog(Dialog *d, unique_ptr<DraftMessage> &&draft
   if (d->has_active_group_call && !d->active_group_call_id.is_valid() && !td_->auth_manager_->is_bot()) {
     repair_dialog_active_group_call_id(dialog_id);
   }
-  if (td_->auth_manager_->is_bot() || d->notification_settings.use_default_mute_until ||
-      d->notification_settings.mute_until <= G()->unix_time()) {
-    d->notification_settings.mute_until = 0;
-  } else {
+  d->notification_settings.fix_mute_until(td_->auth_manager_->is_bot());
+  if (d->notification_settings.mute_until != 0) {
     schedule_dialog_unmute(dialog_id, false, d->notification_settings.mute_until, G()->unix_time());
   }
   if (d->notification_info != nullptr && d->notification_info->pinned_message_notification_message_id_.is_valid()) {

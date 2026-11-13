@@ -69,6 +69,8 @@ class DialogNotificationSettings {
   DialogNotificationSettings clone() const;
 
   DialogNotificationSettings clone_for_secret_chat() const;
+
+  void fix_mute_until(bool is_bot);
 };
 
 StringBuilder &operator<<(StringBuilder &string_builder, const DialogNotificationSettings &notification_settings);

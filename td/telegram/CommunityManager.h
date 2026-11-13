@@ -20,6 +20,7 @@
 #include "td/telegram/telegram_api.h"
 
 #include "td/actor/actor.h"
+#include "td/actor/MultiTimeout.h"
 
 #include "td/utils/common.h"
 #include "td/utils/FlatHashMap.h"
@@ -82,6 +83,8 @@ class CommunityManager final : public Actor {
   void set_community_notification_settings(CommunityId community_id,
                                            td_api::object_ptr<td_api::chatNotificationSettings> &&notification_settings,
                                            Promise<Unit> &&promise);
+
+  const DialogNotificationSettings *get_community_notification_settings(CommunityId community_id);
 
   void reset_all_community_notification_settings();
 
@@ -296,11 +299,27 @@ class CommunityManager final : public Actor {
 
   void on_update_community_full_photo(CommunityFull *community_full, CommunityId community_id, Photo photo);
 
+  static bool need_update_community_dialogs(const DialogNotificationSettings &old_settings,
+                                            const DialogNotificationSettings &new_settings);
+
   void update_community_notification_settings(Community *c, CommunityId community_id,
                                               DialogNotificationSettings &&new_settings);
 
+  void on_reload_community_full_for_notification_settings(CommunityId community_id);
+
+  void on_get_community_notification_settings_error(CommunityId community_id);
+
+  void do_update_community_notification_settings(Community *c, CommunityId community_id,
+                                                 DialogNotificationSettings &&new_settings);
+
   bool update_community_full_notification_settings(CommunityFull *community_full, CommunityId community_id,
                                                    DialogNotificationSettings &&new_settings, const char *source);
+
+  static void on_community_unmute_timeout_callback(void *community_manager_ptr, int64 community_id_int);
+
+  void schedule_community_unmute(CommunityId community_id, bool use_default, int32 mute_until, int32 unix_time);
+
+  void on_community_unmute(CommunityId community_id);
 
   void update_community_full(CommunityFull *community_full, CommunityId community_id, const char *source,
                              bool from_database = false);
@@ -329,6 +348,11 @@ class CommunityManager final : public Actor {
   FlatHashMap<CommunityId, vector<Promise<Unit>>, CommunityIdHash> load_community_from_database_queries_;
   FlatHashSet<CommunityId, CommunityIdHash> loaded_from_database_communities_;
   FlatHashSet<CommunityId, CommunityIdHash> unavailable_community_fulls_;
+  FlatHashSet<CommunityId, CommunityIdHash> get_community_notification_settings_queries_;
+  FlatHashMap<CommunityId, unique_ptr<DialogNotificationSettings>, CommunityIdHash>
+      pending_community_notification_settings_;
+
+  MultiTimeout community_unmute_timeout_{"CommunityUnmuteTimeout"};
 
   QueryMerger get_community_queries_{"GetCommunityMerger", 10, 1};
 

@@ -19,6 +19,7 @@
 #include "td/telegram/files/FileManager.h"
 #include "td/telegram/Global.h"
 #include "td/telegram/logevent/LogEvent.h"
+#include "td/telegram/MessagesManager.h"
 #include "td/telegram/misc.h"
 #include "td/telegram/Photo.h"
 #include "td/telegram/Photo.hpp"
@@ -43,6 +44,8 @@
 #include "td/utils/Status.h"
 #include "td/utils/tl_helpers.h"
 #include "td/utils/utf8.h"
+
+#include <tuple>
 
 namespace td {
 
@@ -119,9 +122,13 @@ class GetFullCommunityQuery final : public Td::ResultHandler {
 };
 
 class GetCommunityNotifySettingsQuery final : public Td::ResultHandler {
+  Promise<Unit> promise_;
   CommunityId community_id_;
 
  public:
+  explicit GetCommunityNotifySettingsQuery(Promise<Unit> &&promise) : promise_(std::move(promise)) {
+  }
+
   void send(CommunityId community_id) {
     community_id_ = community_id;
     auto input_community = td_->community_manager_->get_input_community(community_id);
@@ -138,10 +145,12 @@ class GetCommunityNotifySettingsQuery final : public Td::ResultHandler {
 
     td_->community_manager_->on_update_community_notify_settings(community_id_, result_ptr.move_as_ok(),
                                                                  "GetCommunityNotifySettingsQuery");
+    promise_.set_value(Unit());
   }
 
   void on_error(Status status) final {
     LOG(INFO) << "Receive error for GetCommunityNotifySettingsQuery: " << status;
+    promise_.set_error(std::move(status));
   }
 };
 
@@ -177,7 +186,7 @@ class UpdateCommunityNotifySettingsQuery final : public Td::ResultHandler {
   void on_error(Status status) final {
     LOG(INFO) << "Receive error for UpdateCommunityNotifySettingsQuery: " << status;
     // trying to repair notification settings for the community
-    td_->create_handler<GetCommunityNotifySettingsQuery>()->send(community_id_);
+    td_->create_handler<GetCommunityNotifySettingsQuery>(Promise<Unit>())->send(community_id_);
     promise_.set_error(std::move(status));
   }
 };
@@ -817,6 +826,9 @@ CommunityManager::CommunityManager(Td *td, ActorShared<> parent) : td_(td), pare
     }
     td_->create_handler<GetCommunitiesQuery>(std::move(promise))->send(std::move(input_community));
   });
+
+  community_unmute_timeout_.set_callback(on_community_unmute_timeout_callback);
+  community_unmute_timeout_.set_callback_data(static_cast<void *>(this));
 }
 
 CommunityManager::~CommunityManager() {
@@ -827,6 +839,16 @@ CommunityManager::~CommunityManager() {
 
 void CommunityManager::tear_down() {
   parent_.reset();
+}
+
+void CommunityManager::on_community_unmute_timeout_callback(void *community_manager_ptr, int64 community_id_int) {
+  if (G()->close_flag()) {
+    return;
+  }
+
+  auto community_manager = static_cast<CommunityManager *>(community_manager_ptr);
+  send_closure_later(community_manager->actor_id(community_manager), &CommunityManager::on_community_unmute,
+                     CommunityId(community_id_int));
 }
 
 class CommunityManager::CommunityLogEvent {
@@ -1032,12 +1054,22 @@ void CommunityManager::on_load_community_from_database(CommunityId community_id,
   } else {
     CHECK(!c->is_saved);  // community can't be saved before load completes
     CHECK(!c->is_being_saved);
-    auto new_value = get_community_database_value(c);
-    if (value != new_value) {
-      save_community_to_database_impl(c, community_id, std::move(new_value));
-    } else if (c->log_event_id != 0) {
-      binlog_erase(G()->td_db()->get_binlog(), c->log_event_id);
-      c->log_event_id = 0;
+    if (!value.empty() && !c->notification_settings.is_synchronized &&
+        pending_community_notification_settings_.count(community_id) == 0) {
+      Community temp_c;
+      if (log_event_parse(temp_c, value).is_ok() && temp_c.notification_settings.is_synchronized) {
+        // saves the community if the settings are applied immediately
+        update_community_notification_settings(c, community_id, std::move(temp_c.notification_settings));
+      }
+    }
+    if (!c->is_saved) {
+      auto new_value = get_community_database_value(c);
+      if (value != new_value) {
+        save_community_to_database_impl(c, community_id, std::move(new_value));
+      } else if (c->log_event_id != 0) {
+        binlog_erase(G()->td_db()->get_binlog(), c->log_event_id);
+        c->log_event_id = 0;
+      }
     }
   }
   set_promises(promises);
@@ -1160,6 +1192,13 @@ void CommunityManager::update_community(Community *c, CommunityId community_id, 
   SCOPE_EXIT {
     c->is_being_updated = false;
   };
+
+  if (from_binlog || from_database) {
+    c->notification_settings.fix_mute_until(td_->auth_manager_->is_bot());
+    if (c->notification_settings.mute_until != 0) {
+      schedule_community_unmute(community_id, false, c->notification_settings.mute_until, G()->unix_time());
+    }
+  }
 
   LOG(DEBUG) << "Update " << community_id << ": need_save_to_database = " << c->need_save_to_database
              << ", is_changed = " << c->is_changed;
@@ -1555,7 +1594,7 @@ void CommunityManager::on_get_community_full(telegram_api::object_ptr<telegram_a
   update_community_full(community_full, community_id, "on_get_community_full");
 
   if (!community_full->notification_settings.is_synchronized && !td_->auth_manager_->is_bot()) {
-    td_->create_handler<GetCommunityNotifySettingsQuery>()->send(community_id);
+    td_->create_handler<GetCommunityNotifySettingsQuery>(Promise<Unit>())->send(community_id);
   }
 }
 
@@ -1584,15 +1623,159 @@ void CommunityManager::on_update_community_notify_settings(
   update_community_notification_settings(c, community_id, std::move(notification_settings));
 }
 
+// returns true if the change can affect notification state of community chats, maintained by MessagesManager
+bool CommunityManager::need_update_community_dialogs(const DialogNotificationSettings &old_settings,
+                                                     const DialogNotificationSettings &new_settings) {
+  auto get_state = [](const DialogNotificationSettings &settings) {
+    if (!settings.is_synchronized) {
+      return std::make_tuple(-1, -1, -1);
+    }
+    return std::make_tuple(settings.use_default_mute_until ? -1 : static_cast<int>(settings.mute_until != 0),
+                           settings.use_default_disable_pinned_message_notifications
+                               ? -1
+                               : static_cast<int>(settings.disable_pinned_message_notifications),
+                           settings.use_default_disable_mention_notifications
+                               ? -1
+                               : static_cast<int>(settings.disable_mention_notifications));
+  };
+  return get_state(old_settings) != get_state(new_settings);
+}
+
 void CommunityManager::update_community_notification_settings(Community *c, CommunityId community_id,
                                                               DialogNotificationSettings &&new_settings) {
   CHECK(c != nullptr);
+  new_settings.fix_mute_until(td_->auth_manager_->is_bot());
+  auto need_update = need_update_dialog_notification_settings(&c->notification_settings, new_settings);
+  if (!need_update.are_changed && !need_update.need_update_local) {
+    pending_community_notification_settings_.erase(community_id);
+    return;
+  }
+
+  if (!td_->auth_manager_->is_bot() && need_update_community_dialogs(c->notification_settings, new_settings) &&
+      get_community_full_force(community_id, true, "update_community_notification_settings") == nullptr) {
+    // the list of community chats is needed to apply the new settings
+    auto &pending_settings = pending_community_notification_settings_[community_id];
+    if (pending_settings == nullptr) {
+      reload_community_full(
+          community_id, PromiseCreator::lambda([actor_id = actor_id(this), community_id](Result<Unit> &&) {
+            send_closure(actor_id, &CommunityManager::on_reload_community_full_for_notification_settings, community_id);
+          }),
+          "update_community_notification_settings");
+    }
+    pending_settings = make_unique<DialogNotificationSettings>(std::move(new_settings));
+    return;
+  }
+
+  pending_community_notification_settings_.erase(community_id);
+  do_update_community_notification_settings(c, community_id, std::move(new_settings));
+}
+
+void CommunityManager::on_reload_community_full_for_notification_settings(CommunityId community_id) {
+  auto it = pending_community_notification_settings_.find(community_id);
+  if (it == pending_community_notification_settings_.end()) {
+    return;
+  }
+  auto new_settings = std::move(*it->second);
+  pending_community_notification_settings_.erase(it);
+
+  auto c = get_community(community_id);
+  CHECK(c != nullptr);
+  new_settings.fix_mute_until(td_->auth_manager_->is_bot());
   auto need_update = need_update_dialog_notification_settings(&c->notification_settings, new_settings);
   if (need_update.are_changed || need_update.need_update_local) {
-    c->notification_settings = std::move(new_settings);
-    c->need_save_to_database = true;
-    update_community(c, community_id);
+    do_update_community_notification_settings(c, community_id, std::move(new_settings));
   }
+}
+
+void CommunityManager::do_update_community_notification_settings(Community *c, CommunityId community_id,
+                                                                 DialogNotificationSettings &&new_settings) {
+  auto old_settings = std::move(c->notification_settings);
+  c->notification_settings = std::move(new_settings);
+  c->need_save_to_database = true;
+  get_community_notification_settings_queries_.erase(community_id);
+  schedule_community_unmute(community_id, c->notification_settings.use_default_mute_until,
+                            c->notification_settings.mute_until, G()->unix_time());
+  update_community(c, community_id);
+
+  if (td_->auth_manager_->is_bot() || !need_update_community_dialogs(old_settings, c->notification_settings)) {
+    return;
+  }
+  auto community_full = get_community_full_force(community_id, true, "do_update_community_notification_settings");
+  if (community_full == nullptr) {
+    LOG(WARNING) << "Failed to load the list of chats in " << community_id;
+    return;
+  }
+  auto dialog_ids =
+      transform(community_full->dialogs, [](const CommunityDialog &dialog) { return dialog.get_dialog_id(); });
+  for (auto dialog_id : dialog_ids) {
+    td_->messages_manager_->on_update_dialog_community_notification_settings(dialog_id, community_id, old_settings,
+                                                                             c->notification_settings);
+  }
+}
+
+void CommunityManager::schedule_community_unmute(CommunityId community_id, bool use_default, int32 mute_until,
+                                                 int32 unix_time) {
+  if (!use_default && mute_until >= unix_time && mute_until < unix_time + 366 * 86400) {
+    community_unmute_timeout_.set_timeout_in(community_id.get(), mute_until - unix_time + 1);
+  } else {
+    community_unmute_timeout_.cancel_timeout(community_id.get());
+  }
+}
+
+void CommunityManager::on_community_unmute(CommunityId community_id) {
+  if (td_->auth_manager_->is_bot()) {
+    // just in case
+    return;
+  }
+
+  auto c = get_community(community_id);
+  CHECK(c != nullptr);
+
+  const auto &notification_settings = c->notification_settings;
+  if (notification_settings.use_default_mute_until || notification_settings.mute_until == 0 ||
+      pending_community_notification_settings_.count(community_id) != 0) {
+    return;
+  }
+
+  auto unix_time = G()->unix_time();
+  if (notification_settings.mute_until > unix_time) {
+    LOG(INFO) << "Failed to unmute " << community_id << " in " << unix_time << ", will be unmuted in "
+              << notification_settings.mute_until;
+    schedule_community_unmute(community_id, false, notification_settings.mute_until, unix_time);
+    return;
+  }
+
+  LOG(INFO) << "Unmute " << community_id;
+  auto new_settings = notification_settings.clone();
+  new_settings.mute_until = 0;
+  update_community_notification_settings(c, community_id, std::move(new_settings));
+}
+
+const DialogNotificationSettings *CommunityManager::get_community_notification_settings(CommunityId community_id) {
+  if (td_->auth_manager_->is_bot()) {
+    return nullptr;
+  }
+  auto c = get_community_force(community_id, "get_community_notification_settings");
+  if (c == nullptr) {
+    return nullptr;
+  }
+  if (!c->notification_settings.is_synchronized) {
+    if (get_community_notification_settings_queries_.insert(community_id).second) {
+      td_->create_handler<GetCommunityNotifySettingsQuery>(
+             PromiseCreator::lambda([actor_id = actor_id(this), community_id](Result<Unit> &&result) {
+               if (result.is_error()) {
+                 send_closure(actor_id, &CommunityManager::on_get_community_notification_settings_error, community_id);
+               }
+             }))
+          ->send(community_id);
+    }
+    return nullptr;
+  }
+  return &c->notification_settings;
+}
+
+void CommunityManager::on_get_community_notification_settings_error(CommunityId community_id) {
+  get_community_notification_settings_queries_.erase(community_id);
 }
 
 void CommunityManager::reset_all_community_notification_settings() {
