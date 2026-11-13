@@ -6056,6 +6056,8 @@ class CliClient final : public Actor {
       send_request(td_api::make_object<td_api::getTextEntities>(args));
     } else if (op == "gtee") {
       execute(td_api::make_object<td_api::getTextEntities>(args));
+    } else if (op == "gter") {
+      execute(td_api::make_object<td_api::getTextEmojiRanges>(args));
     } else if (op == "pm") {
       send_request(
           td_api::make_object<td_api::parseMarkdown>(td_api::make_object<td_api::formattedText>(args, Auto())));
@@ -6777,6 +6779,39 @@ class CliClient final : public Actor {
       } else {
         send_request(td_api::make_object<td_api::editMessageText>(chat_id, message_id, nullptr, std::move(input_text)));
       }
+    } else if (op == "emwd" || op == "emwdp" || op == "emwdc") {
+      ChatId chat_id;
+      MessageId message_id;
+      string public_data;
+      string chat_data;
+      if (op == "emwdp") {
+        get_args(args, chat_id, message_id, public_data);
+      } else if (op == "emwdc") {
+        get_args(args, chat_id, message_id, chat_data);
+      } else {
+        get_args(args, chat_id, message_id, public_data, chat_data);
+      }
+      send_request(td_api::make_object<td_api::editMessageWidgetData>(chat_id, message_id, op != "emwdc", public_data,
+                                                                      op != "emwdp", chat_data));
+    } else if (op == "eimwd" || op == "eimwdp" || op == "eimwdc") {
+      string inline_message_id;
+      string public_data;
+      string chat_data;
+      if (op == "eimwdp") {
+        get_args(args, inline_message_id, public_data);
+      } else if (op == "eimwdc") {
+        get_args(args, inline_message_id, chat_data);
+      } else {
+        get_args(args, inline_message_id, public_data, chat_data);
+      }
+      send_request(td_api::make_object<td_api::editInlineMessageWidgetData>(inline_message_id, op != "eimwdc",
+                                                                            public_data, op != "eimwdp", chat_data));
+    } else if (op == "ewd") {
+      int64 widget_id;
+      string public_data;
+      int32 cache_time;
+      get_args(args, widget_id, public_data, cache_time);
+      send_request(td_api::make_object<td_api::editWidgetData>(widget_id, public_data, cache_time));
     } else if (op == "eqrm" || op == "eqrrm") {
       ShortcutId shortcut_id;
       MessageId message_id;
@@ -7094,6 +7129,11 @@ class CliClient final : public Actor {
       string data;
       get_args(args, chat_id, message_id, data);
       send_request(td_api::make_object<td_api::getWidgetQueryAnswer>(chat_id, message_id, data));
+    } else if (op == "gwpd") {
+      ChatId chat_id;
+      MessageId message_id;
+      get_args(args, chat_id, message_id);
+      send_request(td_api::make_object<td_api::getWidgetPublicData>(chat_id, message_id));
     } else if (op == "gcpqa") {
       ChatId chat_id;
       MessageId message_id;
@@ -7114,6 +7154,11 @@ class CliClient final : public Actor {
       get_args(args, callback_query_id, text);
       send_request(
           td_api::make_object<td_api::answerCallbackQuery>(callback_query_id, text, op == "acqa", string(), 0));
+    } else if (op == "awq") {
+      int64 widget_query_id;
+      string data;
+      get_args(args, widget_query_id, data);
+      send_request(td_api::make_object<td_api::answerWidgetQuery>(widget_query_id, data));
     } else {
       op_not_found_count++;
     }

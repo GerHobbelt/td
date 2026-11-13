@@ -708,6 +708,8 @@ class Requests {
 
   void on_request(uint64 id, td_api::editMessageReplyMarkup &request);
 
+  void on_request(uint64 id, td_api::editMessageWidgetData &request);
+
   void on_request(uint64 id, td_api::editInlineMessageText &request);
 
   void on_request(uint64 id, td_api::editInlineMessageLiveLocation &request);
@@ -717,6 +719,10 @@ class Requests {
   void on_request(uint64 id, td_api::editInlineMessageCaption &request);
 
   void on_request(uint64 id, td_api::editInlineMessageReplyMarkup &request);
+
+  void on_request(uint64 id, td_api::editInlineMessageWidgetData &request);
+
+  void on_request(uint64 id, td_api::editWidgetData &request);
 
   void on_request(uint64 id, td_api::editEphemeralMessage &request);
 
@@ -1898,7 +1904,11 @@ class Requests {
 
   void on_request(uint64 id, td_api::getWidgetQueryAnswer &request);
 
+  void on_request(uint64 id, const td_api::getWidgetPublicData &request);
+
   void on_request(uint64 id, td_api::answerCallbackQuery &request);
+
+  void on_request(uint64 id, td_api::answerWidgetQuery &request);
 
   void on_request(uint64 id, td_api::answerShippingQuery &request);
 
@@ -2185,6 +2195,8 @@ class Requests {
   void on_request(uint64 id, const td_api::searchQuote &request);
 
   void on_request(uint64 id, const td_api::getTextEntities &request);
+
+  void on_request(uint64 id, const td_api::getTextEmojiRanges &request);
 
   void on_request(uint64 id, const td_api::parseTextEntities &request);
 

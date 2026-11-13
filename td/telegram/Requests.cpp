@@ -4376,6 +4376,16 @@ void Requests::on_request(uint64 id, td_api::editMessageReplyMarkup &request) {
                  std::move(request.reply_markup_));
 }
 
+void Requests::on_request(uint64 id, td_api::editMessageWidgetData &request) {
+  CHECK_IS_BOT();
+  CLEAN_INPUT_STRING(request.public_data_);
+  CLEAN_INPUT_STRING(request.chat_data_);
+  CREATE_OK_REQUEST_PROMISE();
+  td_->widget_manager_->edit_message_widget_data({DialogId(request.chat_id_), MessageId(request.message_id_)},
+                                                 request.edit_public_data_, request.public_data_,
+                                                 request.edit_chat_data_, request.chat_data_, std::move(promise));
+}
+
 void Requests::on_request(uint64 id, td_api::editInlineMessageText &request) {
   CHECK_IS_BOT();
   CLEAN_INPUT_STRING(request.inline_message_id_);
@@ -4416,6 +4426,25 @@ void Requests::on_request(uint64 id, td_api::editInlineMessageReplyMarkup &reque
   CREATE_OK_REQUEST_PROMISE();
   td_->inline_message_manager_->edit_inline_message_reply_markup(request.inline_message_id_,
                                                                  std::move(request.reply_markup_), std::move(promise));
+}
+
+void Requests::on_request(uint64 id, td_api::editInlineMessageWidgetData &request) {
+  CHECK_IS_BOT();
+  CLEAN_INPUT_STRING(request.inline_message_id_);
+  CLEAN_INPUT_STRING(request.public_data_);
+  CLEAN_INPUT_STRING(request.chat_data_);
+  CREATE_OK_REQUEST_PROMISE();
+  td_->inline_message_manager_->edit_inline_message_widget_data(request.inline_message_id_, request.edit_public_data_,
+                                                                request.public_data_, request.edit_chat_data_,
+                                                                request.chat_data_, std::move(promise));
+}
+
+void Requests::on_request(uint64 id, td_api::editWidgetData &request) {
+  CHECK_IS_BOT();
+  CLEAN_INPUT_STRING(request.public_data_);
+  CREATE_OK_REQUEST_PROMISE();
+  td_->widget_manager_->edit_widget_data(request.widget_id_, request.public_data_, request.cache_time_,
+                                         std::move(promise));
 }
 
 void Requests::on_request(uint64 id, td_api::editEphemeralMessage &request) {
@@ -8737,6 +8766,13 @@ void Requests::on_request(uint64 id, td_api::getWidgetQueryAnswer &request) {
                                           std::move(request.data_), std::move(promise));
 }
 
+void Requests::on_request(uint64 id, const td_api::getWidgetPublicData &request) {
+  CHECK_IS_USER();
+  CREATE_REQUEST_PROMISE();
+  td_->widget_manager_->get_widget_public_data({DialogId(request.chat_id_), MessageId(request.message_id_)},
+                                               std::move(promise));
+}
+
 void Requests::on_request(uint64 id, td_api::answerCallbackQuery &request) {
   CHECK_IS_BOT();
   CLEAN_INPUT_STRING(request.text_);
@@ -8744,6 +8780,13 @@ void Requests::on_request(uint64 id, td_api::answerCallbackQuery &request) {
   CREATE_OK_REQUEST_PROMISE();
   td_->callback_queries_manager_->answer_callback_query(request.callback_query_id_, request.text_, request.show_alert_,
                                                         request.url_, request.cache_time_, std::move(promise));
+}
+
+void Requests::on_request(uint64 id, td_api::answerWidgetQuery &request) {
+  CHECK_IS_BOT();
+  CLEAN_INPUT_STRING(request.data_);
+  CREATE_OK_REQUEST_PROMISE();
+  td_->widget_manager_->answer_widget_query(request.widget_query_id_, request.data_, std::move(promise));
 }
 
 void Requests::on_request(uint64 id, td_api::answerShippingQuery &request) {
@@ -9784,6 +9827,10 @@ void Requests::on_request(uint64 id, const td_api::searchQuote &request) {
 }
 
 void Requests::on_request(uint64 id, const td_api::getTextEntities &request) {
+  UNREACHABLE();
+}
+
+void Requests::on_request(uint64 id, const td_api::getTextEmojiRanges &request) {
   UNREACHABLE();
 }
 
