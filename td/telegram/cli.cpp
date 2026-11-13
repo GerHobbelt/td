@@ -7088,6 +7088,12 @@ class CliClient final : public Actor {
       get_args(args, chat_id, message_id, data);
       send_request(td_api::make_object<td_api::getCallbackQueryAnswer>(
           chat_id, message_id, td_api::make_object<td_api::callbackQueryPayloadData>(data)));
+    } else if (op == "gwqa") {
+      ChatId chat_id;
+      MessageId message_id;
+      string data;
+      get_args(args, chat_id, message_id, data);
+      send_request(td_api::make_object<td_api::getWidgetQueryAnswer>(chat_id, message_id, data));
     } else if (op == "gcpqa") {
       ChatId chat_id;
       MessageId message_id;
@@ -7239,6 +7245,21 @@ class CliClient final : public Actor {
       InputChecklist checklist;
       get_args(args, chat_id, checklist);
       send_message(chat_id, td_api::make_object<td_api::inputMessageChecklist>(checklist));
+    } else if (op == "sswidget") {
+      ChatId chat_id;
+      int64 widget_id;
+      get_args(args, chat_id, widget_id);
+      send_message(chat_id, td_api::make_object<td_api::inputMessageSharedWidget>(
+                                widget_id, "chat", as_caption("caption"), show_caption_above_media_));
+    } else if (op == "swidget" || op == "swidgets") {
+      ChatId chat_id;
+      int32 width;
+      int32 height;
+      string html;
+      get_args(args, chat_id, width, height, html);
+      send_message(chat_id, td_api::make_object<td_api::inputMessageWidget>(
+                                width, height, html, "public", "chat", as_caption("caption"), show_caption_above_media_,
+                                true, op == "swidgets"));
     } else if (op == "sp") {
       ChatId chat_id;
       string photo;

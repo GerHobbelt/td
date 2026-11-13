@@ -167,7 +167,7 @@ class MessagesManager final : public Actor {
   static bool process_send_message_fail_error(int32 &error_code, string &error_message, DialogId dialog_id, bool is_bot,
                                               MessageContentType content_type);
 
-  static int64 get_required_paid_message_star_count(int32 error_code, CSlice error_message);
+  static int64 get_required_paid_message_star_count(int32 error_code, Slice error_message);
 
   static int32 get_message_date(const tl_object_ptr<telegram_api::Message> &message_ptr);
 
@@ -375,6 +375,9 @@ class MessagesManager final : public Actor {
   void on_update_message_extended_media(
       MessageFullId message_full_id,
       vector<telegram_api::object_ptr<telegram_api::MessageExtendedMedia>> extended_media);
+
+  void on_update_message_widget_data(MessageFullId message_full_id, string &&public_data, int64 public_data_hash,
+                                     string &&chat_data);
 
   void on_external_update_message_content(MessageFullId message_full_id, const char *source,
                                           bool expect_no_message = false, bool need_reregister = false);

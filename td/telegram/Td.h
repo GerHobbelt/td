@@ -120,6 +120,7 @@ class WebBrowserManager;
 class WebPagesManager;
 class WebProxyManager;
 class WelcomeMessageManager;
+class WidgetManager;
 
 extern int VERBOSITY_NAME(td_init);
 extern int VERBOSITY_NAME(td_requests);
@@ -307,6 +308,8 @@ class Td final : public Actor {
   ActorOwn<WebPagesManager> web_pages_manager_actor_;
   unique_ptr<WelcomeMessageManager> welcome_message_manager_;
   ActorOwn<WelcomeMessageManager> welcome_message_manager_actor_;
+  unique_ptr<WidgetManager> widget_manager_;
+  ActorOwn<WidgetManager> widget_manager_actor_;
 
   ActorOwn<AlarmManager> alarm_manager_;
   ActorOwn<HashtagHints> cashtag_search_hints_;
@@ -471,7 +474,7 @@ class Td final : public Actor {
   Result<std::pair<Parameters, TdDb::Parameters>> get_parameters(
       td_api::object_ptr<td_api::setTdlibParameters> parameters) TD_WARN_UNUSED_RESULT;
 
-  static td_api::object_ptr<td_api::error> make_error(int32 code, CSlice error) {
+  static td_api::object_ptr<td_api::error> make_error(int32 code, Slice error) {
     return td_api::make_object<td_api::error>(code, error.str());
   }
 

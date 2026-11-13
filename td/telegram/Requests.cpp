@@ -189,6 +189,7 @@
 #include "td/telegram/WebPageId.h"
 #include "td/telegram/WebPagesManager.h"
 #include "td/telegram/WelcomeMessageManager.h"
+#include "td/telegram/WidgetManager.h"
 
 #include "td/utils/algorithm.h"
 #include "td/utils/Slice.h"
@@ -1910,7 +1911,7 @@ void Requests::run_request(uint64 id, td_api::object_ptr<td_api::Function> &&fun
   downcast_call(*function, [this, id](auto &request) { this->on_request(id, request); });
 }
 
-void Requests::send_error_raw(uint64 id, int32 code, CSlice error) {
+void Requests::send_error_raw(uint64 id, int32 code, Slice error) {
   send_closure(td_actor_, &Td::send_error_impl, id, td_api::make_object<td_api::error>(code, error.str()));
 }
 
@@ -8727,6 +8728,13 @@ void Requests::on_request(uint64 id, td_api::getCallbackQueryAnswer &request) {
   CREATE_REQUEST_PROMISE();
   td_->callback_queries_manager_->send_callback_query({DialogId(request.chat_id_), MessageId(request.message_id_)},
                                                       std::move(request.payload_), std::move(promise));
+}
+
+void Requests::on_request(uint64 id, td_api::getWidgetQueryAnswer &request) {
+  CHECK_IS_USER();
+  CREATE_REQUEST_PROMISE();
+  td_->widget_manager_->send_widget_query({DialogId(request.chat_id_), MessageId(request.message_id_)},
+                                          std::move(request.data_), std::move(promise));
 }
 
 void Requests::on_request(uint64 id, td_api::answerCallbackQuery &request) {

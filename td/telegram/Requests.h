@@ -30,7 +30,7 @@ class Requests {
   Td *td_ = nullptr;
   ActorId<Td> td_actor_;
 
-  void send_error_raw(uint64 id, int32 code, CSlice error);
+  void send_error_raw(uint64 id, int32 code, Slice error);
 
   void answer_ok_query(uint64 id, Status status);
 
@@ -1895,6 +1895,8 @@ class Requests {
   void on_request(uint64 id, td_api::answerChatJoinRequestQuery &request);
 
   void on_request(uint64 id, td_api::getCallbackQueryAnswer &request);
+
+  void on_request(uint64 id, td_api::getWidgetQueryAnswer &request);
 
   void on_request(uint64 id, td_api::answerCallbackQuery &request);
 

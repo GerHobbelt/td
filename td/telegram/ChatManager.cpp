@@ -985,7 +985,7 @@ class ToggleForumQuery final : public Td::ResultHandler {
     auto input_channel = td_->chat_manager_->get_input_channel(channel_id);
     CHECK(input_channel != nullptr);
     send_query(G()->net_query_creator().create(
-        telegram_api::channels_toggleForum(std::move(input_channel), is_forum, is_forum && is_forum_tabs),
+        telegram_api::channels_toggleForum(std::move(input_channel), is_forum, is_forum && is_forum_tabs, false),
         {{channel_id}}));
   }
 
@@ -6404,7 +6404,7 @@ tl_object_ptr<td_api::chatMember> ChatManager::get_chat_member_object(const Dial
 
 bool ChatManager::on_get_channel_error(ChannelId channel_id, const Status &status, const char *source) {
   LOG(INFO) << "Receive " << status << " in " << channel_id << " from " << source;
-  if (status.message() == CSlice("BOT_METHOD_INVALID")) {
+  if (status.message() == Slice("BOT_METHOD_INVALID")) {
     return true;
   }
   if (status.message() == "CHANNEL_MONOFORUM_UNSUPPORTED") {
