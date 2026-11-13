@@ -58,6 +58,7 @@
 #include "td/telegram/logevent/LogEvent.h"
 #include "td/telegram/MessageContent.h"
 #include "td/telegram/MessageContentDupType.h"
+#include "td/telegram/MessageContentType.h"
 #include "td/telegram/MessageDb.h"
 #include "td/telegram/MessageEntity.h"
 #include "td/telegram/MessageEntity.hpp"
@@ -1507,7 +1508,9 @@ class SendMediaQuery final : public Td::ResultHandler {
     was_uploaded_ = FileManager::extract_was_uploaded(input_media);
     was_thumbnail_uploaded_ = FileManager::extract_was_thumbnail_uploaded(input_media);
 
-    auto input_peer = td_->dialog_manager_->get_input_peer(dialog_id, AccessRights::Write);
+    auto input_peer = receiver_user_id != UserId()
+                          ? MessageQueryManager::get_ephemeral_message_input_peer(td_, dialog_id, AccessRights::Write)
+                          : td_->dialog_manager_->get_input_peer(dialog_id, AccessRights::Write);
     if (input_peer == nullptr) {
       return on_error(Status::Error(400, "Have no write access to the chat"));
     }
@@ -1674,7 +1677,11 @@ class UploadMediaQuery final : public Td::ResultHandler {
     was_uploaded_ = FileManager::extract_was_uploaded(input_media);
     was_thumbnail_uploaded_ = FileManager::extract_was_thumbnail_uploaded(input_media);
 
-    auto input_peer = td_->dialog_manager_->get_input_peer(dialog_id, AccessRights::Write);
+    // files can't be uploaded to inaccessible chats, so upload them for the bot itself
+    auto upload_dialog_id = td_->messages_manager_->is_bot_ephemeral_message_channel(dialog_id)
+                                ? td_->dialog_manager_->get_my_dialog_id()
+                                : dialog_id;
+    auto input_peer = td_->dialog_manager_->get_input_peer(upload_dialog_id, AccessRights::Write);
     if (input_peer == nullptr) {
       return on_error(Status::Error(400, "Have no write access to the chat"));
     }
@@ -8622,7 +8629,8 @@ void MessagesManager::delete_sent_message_on_server(DialogId dialog_id, MessageI
 
   // being sent message was deleted by the user or is in an inaccessible channel
   // don't need to send an update to the user, because the message has already been deleted
-  if (!td_->dialog_manager_->have_input_peer(dialog_id, true, AccessRights::Read)) {
+  if (!td_->dialog_manager_->have_input_peer(dialog_id, true, AccessRights::Read) &&
+      !is_bot_ephemeral_message_channel(dialog_id)) {
     LOG(INFO) << "Ignore sent " << message_id << " in inaccessible " << dialog_id;
     return;
   }
@@ -9124,6 +9132,10 @@ void MessagesManager::delete_all_dialog_messages(Dialog *d, bool remove_from_dia
 }
 
 void MessagesManager::on_dialog_deleted(DialogId dialog_id, Promise<Unit> &&promise) {
+  if (is_bot_ephemeral_message_channel(dialog_id)) {
+    // the chat is inaccessible, but ephemeral messages in it must be kept
+    return promise.set_value(Unit());
+  }
   LOG(INFO) << "Delete " << dialog_id;
   if (dialog_id.get_type() == DialogType::Channel) {
     G()->td_db()->get_binlog_pmc()->erase(get_channel_pts_key(dialog_id));
@@ -11640,7 +11652,10 @@ MessagesManager::MessageInfo MessagesManager::parse_ephemeral_message(
   if (message->top_msg_id_ > 0) {
     auto top_thread_message_id = MessageId(ServerMessageId(message->top_msg_id_));
     message_info.reply_header.top_thread_message_id_ = top_thread_message_id;
-    message_info.reply_header.is_topic_message_ = td->dialog_manager_->can_dialog_have_threads(dialog_id);
+    message_info.reply_header.is_topic_message_ =
+        dialog_id.get_type() == DialogType::User
+            ? td->user_manager_->is_user_forum_bot(dialog_id.get_user_id()) || td->auth_manager_->is_bot()
+            : td->dialog_manager_->is_forum_channel(dialog_id);
   }
   message_info.content = get_message_content(
       td,
@@ -21051,7 +21066,7 @@ unique_ptr<MessagesManager::Message> MessagesManager::create_message_to_send(
     Dialog *d, const MessageTopic &message_topic, MessageInputReplyTo &&input_reply_to,
     const MessageSendOptions &options, unique_ptr<MessageContent> &&content, bool invert_media,
     bool suppress_reply_info, unique_ptr<MessageForwardInfo> forward_info, DialogId real_forward_from_dialog_id,
-    bool is_copy, DialogId send_as_dialog_id, bool is_quick_reply_message) {
+    bool is_copy, DialogId send_as_dialog_id, bool is_quick_reply_message, bool is_ephemeral) {
   CHECK(d != nullptr);
   CHECK(content != nullptr);
 
@@ -21098,8 +21113,11 @@ unique_ptr<MessagesManager::Message> MessagesManager::create_message_to_send(
   auto message = make_unique<Message>();
   auto *m = message.get();
   bool is_channel_post = td_->dialog_manager_->is_broadcast_channel(dialog_id);
-  if (!is_channel_post ||
-      (!is_scheduled && td_->chat_manager_->get_channel_sign_messages(dialog_id.get_channel_id()))) {
+  if (is_ephemeral) {
+    // ephemeral messages are always sent by the user itself
+    m->sender_user_id = my_id;
+  } else if (!is_channel_post ||
+             (!is_scheduled && td_->chat_manager_->get_channel_sign_messages(dialog_id.get_channel_id()))) {
     if (message_topic.is_monoforum()) {
       CHECK(dialog_id.get_type() == DialogType::Channel);
       auto channel_id = td_->chat_manager_->get_monoforum_channel_id(dialog_id.get_channel_id());
@@ -21132,7 +21150,8 @@ unique_ptr<MessagesManager::Message> MessagesManager::create_message_to_send(
   } else {
     m->sender_dialog_id = dialog_id;
   }
-  if (is_channel_post && !is_scheduled && td_->chat_manager_->get_channel_sign_messages(dialog_id.get_channel_id())) {
+  if (is_channel_post && !is_scheduled && !is_ephemeral &&
+      td_->chat_manager_->get_channel_sign_messages(dialog_id.get_channel_id())) {
     auto show_message_sender = td_->chat_manager_->get_channel_show_message_sender(dialog_id.get_channel_id());
     if (m->sender_dialog_id != dialog_id || !m->has_explicit_sender) {
       m->author_signature = m->sender_dialog_id == dialog_id || m->sender_dialog_id == DialogId()
@@ -21166,10 +21185,10 @@ unique_ptr<MessagesManager::Message> MessagesManager::create_message_to_send(
   m->noforwards = options.protect_content;
   m->allow_paid = options.allow_paid;
   m->paid_message_star_count = options.paid_message_star_count;
-  m->view_count = is_channel_post && !is_scheduled ? 1 : 0;
+  m->view_count = is_channel_post && !is_scheduled && !is_ephemeral ? 1 : 0;
   m->forward_count = 0;
   if ([&] {
-        if (suppress_reply_info) {
+        if (suppress_reply_info || is_ephemeral) {
           return false;
         }
         if (is_scheduled) {
@@ -21196,7 +21215,7 @@ unique_ptr<MessagesManager::Message> MessagesManager::create_message_to_send(
       }
     }
   }
-  if (m->sender_user_id == my_id && dialog_type == DialogType::Channel && !is_channel_post) {
+  if (m->sender_user_id == my_id && dialog_type == DialogType::Channel && !is_channel_post && !is_ephemeral) {
     m->sender_boost_count = td_->chat_manager_->get_channel_my_boost_count(dialog_id.get_channel_id());
     // m->sender_rank = td_->dialog_manager_->get_my_rank(dialog_id);
   }
@@ -21240,17 +21259,20 @@ MessagesManager::Message *MessagesManager::get_message_to_send(
     Dialog *d, const MessageTopic &message_topic, MessageInputReplyTo &&input_reply_to,
     const MessageSendOptions &options, unique_ptr<MessageContent> &&content, bool invert_media,
     bool *need_update_dialog_pos, bool suppress_reply_info, unique_ptr<MessageForwardInfo> forward_info,
-    DialogId real_forward_from_dialog_id, bool is_copy, DialogId send_as_dialog_id, bool is_quick_reply_message) {
+    DialogId real_forward_from_dialog_id, bool is_copy, DialogId send_as_dialog_id, bool is_quick_reply_message,
+    bool is_ephemeral) {
   d->was_opened = true;
 
-  auto message = create_message_to_send(
-      d, message_topic, std::move(input_reply_to), options, std::move(content), invert_media, suppress_reply_info,
-      std::move(forward_info), real_forward_from_dialog_id, is_copy, send_as_dialog_id, is_quick_reply_message);
+  auto message =
+      create_message_to_send(d, message_topic, std::move(input_reply_to), options, std::move(content), invert_media,
+                             suppress_reply_info, std::move(forward_info), real_forward_from_dialog_id, is_copy,
+                             send_as_dialog_id, is_quick_reply_message, is_ephemeral);
   auto message_id = message->message_id;
   message->random_id = generate_new_random_id(d);
 
   bool need_update = false;
-  CHECK(td_->dialog_manager_->have_input_peer(d->dialog_id, true, AccessRights::Read));
+  CHECK(td_->dialog_manager_->have_input_peer(d->dialog_id, true, AccessRights::Read) ||
+        is_bot_ephemeral_message_channel(d->dialog_id));
   auto result =
       add_message_to_dialog(d, std::move(message), false, true, &need_update, need_update_dialog_pos, "send message");
   LOG_CHECK(result != nullptr) << message_id << ' ' << debug_add_message_to_dialog_fail_reason_;
@@ -21397,8 +21419,9 @@ MessageInputReplyTo MessagesManager::create_message_input_reply_to(
       if (!reply_to_message->poll_option_id_.empty() && m->content->get_type() != MessageContentType::Poll) {
         reply_to_message->poll_option_id_.clear();
       }
+      // ephemeral messages reply to the ephemeral message, which replaced the message, if any
       return MessageInputReplyTo{m->message_id,
-                                 m->ephemeral_message_id,
+                                 for_ephemeral_message ? get_message_ephemeral_message_id(m) : EphemeralMessageId(),
                                  DialogId(),
                                  MessageQuote{td_, std::move(reply_to_message->quote_)},
                                  checklist_task_id,
@@ -22206,8 +22229,11 @@ void MessagesManager::do_send_message(DialogId dialog_id, const Message *m, int3
   if (!is_secret) {
     auto covers = get_message_content_need_to_upload_covers(td_, content);
     if (!covers.empty()) {
+      // files can't be uploaded to inaccessible chats, so upload them for the bot itself
+      auto upload_dialog_id =
+          is_bot_ephemeral_message_channel(dialog_id) ? td_->dialog_manager_->get_my_dialog_id() : dialog_id;
       return td_->message_query_manager_->upload_message_covers(
-          BusinessConnectionId(), dialog_id, std::move(covers),
+          BusinessConnectionId(), upload_dialog_id, std::move(covers),
           PromiseCreator::lambda([actor_id = actor_id(this), dialog_id, message_id = m->message_id,
                                   edit_generation = m->edit_generation, media_pos,
                                   bad_parts = std::move(bad_parts)](Result<Unit> result) mutable {
@@ -22527,7 +22553,8 @@ void MessagesManager::on_upload_message_media_success(DialogId dialog_id, Messag
     return;
   }
 
-  if (!td_->dialog_manager_->have_input_peer(dialog_id, true, AccessRights::Read)) {
+  if (!td_->dialog_manager_->have_input_peer(dialog_id, true, AccessRights::Read) &&
+      !is_bot_ephemeral_message_channel(dialog_id)) {
     return;  // the message should be deleted soon
   }
 
@@ -22584,7 +22611,8 @@ void MessagesManager::on_upload_message_media_file_error(DialogId dialog_id, Mes
     return;
   }
 
-  if (!td_->dialog_manager_->have_input_peer(dialog_id, true, AccessRights::Read)) {
+  if (!td_->dialog_manager_->have_input_peer(dialog_id, true, AccessRights::Read) &&
+      !is_bot_ephemeral_message_channel(dialog_id)) {
     return;  // the message should be deleted soon
   }
 
@@ -22609,7 +22637,8 @@ void MessagesManager::on_upload_message_media_fail(DialogId dialog_id, MessageId
     return;
   }
 
-  if (!td_->dialog_manager_->have_input_peer(dialog_id, true, AccessRights::Read)) {
+  if (!td_->dialog_manager_->have_input_peer(dialog_id, true, AccessRights::Read) &&
+      !is_bot_ephemeral_message_channel(dialog_id)) {
     return;  // the message should be deleted soon
   }
 
@@ -24020,8 +24049,17 @@ void MessagesManager::delete_message_ephemeral_message(MessageFullId message_ful
   if (m == nullptr) {
     return promise.set_error(400, "Message not found");
   }
-  if (m->ephemeral_message != nullptr) {
-    set_message_ephemeral_message(get_dialog(message_full_id.get_dialog_id()), m, nullptr);
+  if (m->ephemeral_message == nullptr) {
+    return promise.set_value(Unit());
+  }
+
+  auto dialog_id = message_full_id.get_dialog_id();
+  auto receiver_user_id = m->ephemeral_message->receiver_user_id;
+  auto ephemeral_message_id = m->ephemeral_message->ephemeral_message_id;
+  set_message_ephemeral_message(get_dialog(dialog_id), m, nullptr);
+  if (receiver_user_id.is_valid() && ephemeral_message_id.is_valid()) {
+    td_->message_query_manager_->delete_ephemeral_message_on_server(dialog_id, DialogId(receiver_user_id),
+                                                                    ephemeral_message_id, 0, Promise<Unit>());
   }
   promise.set_value(Unit());
 }
@@ -25586,7 +25624,20 @@ Result<td_api::object_ptr<td_api::message>> MessagesManager::send_ephemeral_mess
     int64 callback_query_id, bool anchor, td_api::object_ptr<td_api::InputMessageReplyTo> &&reply_to,
     bool protect_content, int32 sending_id, bool only_preview, td_api::object_ptr<td_api::ReplyMarkup> &&reply_markup,
     td_api::object_ptr<td_api::InputMessageContent> &&input_message_content) {
-  TRY_RESULT(d, check_dialog_access(dialog_id, false, AccessRights::Write, "send_ephemeral_message"));
+  Dialog *d = nullptr;
+  if (is_bot_ephemeral_message_channel(dialog_id)) {
+    // the chat is inaccessible, but replies to ephemeral messages can be sent there
+    if (!td_->dialog_manager_->have_dialog_info_force(dialog_id, "send_ephemeral_message")) {
+      return Status::Error(400, "Chat not found");
+    }
+    force_create_dialog(dialog_id, "send_ephemeral_message", true);
+    d = get_dialog(dialog_id);
+    if (d == nullptr) {
+      return Status::Error(400, "Chat not found");
+    }
+  } else {
+    TRY_RESULT_ASSIGN(d, check_dialog_access(dialog_id, false, AccessRights::Write, "send_ephemeral_message"));
+  }
   TRY_STATUS(td_->user_manager_->get_input_user(receiver_user_id));
   TRY_RESULT(message_topic, MessageTopic::get_send_message_topic(td_, dialog_id, topic_id));
   auto input_reply_to = create_message_input_reply_to(d, message_topic, std::move(reply_to), false, true);
@@ -25604,13 +25655,14 @@ Result<td_api::object_ptr<td_api::message>> MessagesManager::send_ephemeral_mess
   unique_ptr<Message> message;
   Message *m;
   if (only_preview) {
-    message =
-        create_message_to_send(d, message_topic, std::move(input_reply_to), MessageSendOptions(), std::move(content),
-                               message_content.invert_media, false, nullptr, DialogId(), false, DialogId(), false);
+    message = create_message_to_send(d, message_topic, std::move(input_reply_to), MessageSendOptions(),
+                                     std::move(content), message_content.invert_media, false, nullptr, DialogId(),
+                                     false, DialogId(), false, true);
     m = message.get();
   } else {
     m = get_message_to_send(d, message_topic, std::move(input_reply_to), MessageSendOptions(), std::move(content),
-                            message_content.invert_media, &need_update_dialog_pos);
+                            message_content.invert_media, &need_update_dialog_pos, false, nullptr, DialogId(), false,
+                            DialogId(), false, true);
   }
   m->receiver_user_id = receiver_user_id;
   m->noforwards = protect_content;
@@ -28254,77 +28306,6 @@ void MessagesManager::on_send_media_group_file_reference_error(DialogId dialog_i
   }
 }
 
-bool MessagesManager::process_send_message_fail_error(int32 &error_code, string &error_message, DialogId dialog_id,
-                                                      bool is_bot, bool is_ephemeral, MessageContentType content_type) {
-  switch (error_code) {
-    case 420:
-      error_code = 429;
-      LOG(ERROR) << "Receive error 420: " << error_message;
-      break;
-    case 429:
-      if (!begins_with(error_message, "Too Many Requests: retry after ")) {
-        LOG(ERROR) << "Wrong error message: " << error_message;
-      }
-      break;
-    case 400:
-      if (error_message == "MESSAGE_TOO_LONG") {
-        error_message = "Message is too long";
-      } else if (error_message == "MEDIA_CAPTION_TOO_LONG") {
-        error_message = "Message caption is too long";
-      } else if (error_message == "INPUT_USER_DEACTIVATED") {
-        error_code = 403;
-        error_message = "User is deactivated";
-      } else if (error_message == "USER_IS_BOT") {
-        if (is_bot && (dialog_id.get_type() == DialogType::User || dialog_id.get_type() == DialogType::SecretChat)) {
-          error_code = 403;
-          error_message = "The bot can't send messages to the bot";
-        }
-      } else if (error_message == "PEER_ID_INVALID") {
-        error_code = 403;
-        if (is_bot && !is_ephemeral &&
-            (dialog_id.get_type() == DialogType::User || dialog_id.get_type() == DialogType::SecretChat)) {
-          error_message = "Bot can't initiate conversation with a user";
-        }
-      } else if (error_message == "REPLY_TO_MONOFORUM_PEER_INVALID") {
-        error_message = "Wrong direct messages topic identifier specified";
-      } else if (error_message == "CHAT_FORWARDS_RESTRICTED") {
-        error_message = "Message has protected content and can't be forwarded";
-      } else if (error_message == "MEDIA_EMPTY") {
-        if (content_type == MessageContentType::Game) {
-          error_message = "Wrong game short name specified";
-        } else if (content_type == MessageContentType::Invoice) {
-          error_message = "Wrong invoice information specified";
-        } else if (content_type == MessageContentType::Poll) {
-          error_message = "Wrong poll data specified";
-        } else if (content_type == MessageContentType::Contact) {
-          error_message = "Wrong phone number specified";
-        } else if (content_type == MessageContentType::Story) {
-          error_message = "Wrong story file specified";
-        } else {
-          error_message = "Wrong file identifier/HTTP URL specified";
-        }
-      } else if (error_message == "EXTENDED_MEDIA_INVALID") {
-        error_message = "Invalid paid media file specified";
-      } else if (error_message == "PHOTO_EXT_INVALID") {
-        error_message = "Photo has unsupported extension. Use one of .jpg, .jpeg, .gif, .png, .tif or .bmp";
-      } else {
-        return false;
-      }
-      break;
-    case 403:
-      if (error_message != "CHANNEL_PUBLIC_GROUP_NA" && error_message != "USER_IS_BLOCKED" &&
-          error_message != "USER_BOT_INVALID" && error_message != "USER_DELETED") {
-        error_code = 400;
-      } else {
-        return false;
-      }
-      break;
-    default:
-      return false;
-  }
-  return true;
-}
-
 void MessagesManager::on_send_message_fail(int64 random_id, Status error) {
   CHECK(error.is_error());
 
@@ -28354,55 +28335,53 @@ void MessagesManager::on_send_message_fail(int64 random_id, Status error) {
       << "Receive error " << error << " about sent message with random_id = " << random_id;
 
   auto dialog_id = message_full_id.get_dialog_id();
-  int32 error_code = error.code();
-  string error_message = error.message().str();
-  if (!process_send_message_fail_error(error_code, error_message, dialog_id, td_->auth_manager_->is_bot(),
-                                       is_ephemeral_message(m), m->content->get_type())) {
-    if (error_message == "QUOTE_TEXT_INVALID") {
-      auto *input_reply_to = get_message_input_reply_to(m);
-      if (input_reply_to != nullptr && !input_reply_to->is_empty() && input_reply_to->has_quote()) {
-        auto reply_message_full_id = input_reply_to->get_reply_message_full_id(dialog_id);
-        if (reply_message_full_id.get_message_id().is_valid()) {
-          get_message_from_server(reply_message_full_id, Auto(), "QUOTE_TEXT_INVALID");
-        }
-      } else {
-        error_code = 500;
-        error_message = "Unexpected QUOTE_TEXT_INVALID error";
+  auto processed_error = MessageQueryManager::process_send_message_fail_error(
+      error.clone(), dialog_id, td_->auth_manager_->is_bot(), is_ephemeral_message(m), m->content->get_type());
+  int32 error_code = processed_error.code();
+  string error_message = processed_error.message().str();
+  if (error_message == "QUOTE_TEXT_INVALID") {
+    auto *input_reply_to = get_message_input_reply_to(m);
+    if (input_reply_to != nullptr && !input_reply_to->is_empty() && input_reply_to->has_quote()) {
+      auto reply_message_full_id = input_reply_to->get_reply_message_full_id(dialog_id);
+      if (reply_message_full_id.get_message_id().is_valid()) {
+        get_message_from_server(reply_message_full_id, Auto(), "QUOTE_TEXT_INVALID");
       }
-    } else if (error_message == "REPLY_MESSAGE_ID_INVALID") {
-      auto *input_reply_to = get_message_input_reply_to(m);
-      if (input_reply_to != nullptr && !input_reply_to->is_empty()) {
-        auto reply_message_full_id = input_reply_to->get_reply_message_full_id(dialog_id);
-        if (reply_message_full_id.get_message_id().is_valid()) {
-          get_message_from_server(reply_message_full_id, Auto(), "REPLY_MESSAGE_ID_INVALID");
-        }
-      } else {
-        error_code = 500;
-        error_message = "Unexpected REPLY_MESSAGE_ID_INVALID error";
+    } else {
+      error_code = 500;
+      error_message = "Unexpected QUOTE_TEXT_INVALID error";
+    }
+  } else if (error_message == "REPLY_MESSAGE_ID_INVALID") {
+    auto *input_reply_to = get_message_input_reply_to(m);
+    if (input_reply_to != nullptr && !input_reply_to->is_empty()) {
+      auto reply_message_full_id = input_reply_to->get_reply_message_full_id(dialog_id);
+      if (reply_message_full_id.get_message_id().is_valid()) {
+        get_message_from_server(reply_message_full_id, Auto(), "REPLY_MESSAGE_ID_INVALID");
       }
-    } else if (begins_with(error_message, "ALLOW_PAYMENT_REQUIRED_")) {
-      td_->dialog_manager_->reload_dialog_info_full(dialog_id, "ALLOW_PAYMENT_REQUIRED");
-    } else if (error_message == "CHAT_GUEST_SEND_FORBIDDEN") {
-      error_code = 400;
-      if (dialog_id.get_type() == DialogType::Channel) {
-        td_->chat_manager_->reload_channel(dialog_id.get_channel_id(), Promise<Unit>(), "CHAT_GUEST_SEND_FORBIDDEN");
-      }
-    } else if (error_message == "REPLY_MARKUP_INVALID") {
-      if (m->reply_markup == nullptr) {
-        LOG(ERROR) << "Receive " << error_message << " for "
-                   << oneline(to_string(get_message_object(dialog_id, m, "on_send_message_fail")));
-      } else {
-        LOG(ERROR) << "Receive " << error_message << " for " << message_full_id << " with keyboard "
-                   << *m->reply_markup;
-      }
-    } else if (error_message == "ENTITY_BOUNDS_INVALID") {
-      LOG(ERROR) << "Receive ENTITY_BOUNDS_INVALID for "
-                 << to_string(get_message_object(dialog_id, m, "on_send_message_fail"));
-      auto text = get_message_content_text(m->content.get());
-      if (text != nullptr) {
-        LOG(ERROR) << "Receive ENTITY_BOUNDS_INVALID for " << hex_encode(text->text) << " with entities "
-                   << text->entities;
-      }
+    } else {
+      error_code = 500;
+      error_message = "Unexpected REPLY_MESSAGE_ID_INVALID error";
+    }
+  } else if (begins_with(error_message, "ALLOW_PAYMENT_REQUIRED_")) {
+    td_->dialog_manager_->reload_dialog_info_full(dialog_id, "ALLOW_PAYMENT_REQUIRED");
+  } else if (error_message == "CHAT_GUEST_SEND_FORBIDDEN") {
+    error_code = 400;
+    if (dialog_id.get_type() == DialogType::Channel) {
+      td_->chat_manager_->reload_channel(dialog_id.get_channel_id(), Promise<Unit>(), "CHAT_GUEST_SEND_FORBIDDEN");
+    }
+  } else if (error_message == "REPLY_MARKUP_INVALID") {
+    if (m->reply_markup == nullptr) {
+      LOG(ERROR) << "Receive " << error_message << " for "
+                 << oneline(to_string(get_message_object(dialog_id, m, "on_send_message_fail")));
+    } else {
+      LOG(ERROR) << "Receive " << error_message << " for " << message_full_id << " with keyboard " << *m->reply_markup;
+    }
+  } else if (error_message == "ENTITY_BOUNDS_INVALID") {
+    LOG(ERROR) << "Receive ENTITY_BOUNDS_INVALID for "
+               << to_string(get_message_object(dialog_id, m, "on_send_message_fail"));
+    auto text = get_message_content_text(m->content.get());
+    if (text != nullptr) {
+      LOG(ERROR) << "Receive ENTITY_BOUNDS_INVALID for " << hex_encode(text->text) << " with entities "
+                 << text->entities;
     }
   }
   if (error_code != 403 && !(error_code == 500 && G()->close_flag()) && error_message != "USER_IS_BLOCKED") {
@@ -36051,7 +36030,8 @@ MessagesManager::Message *MessagesManager::continue_send_message(DialogId dialog
     binlog_erase(G()->td_db()->get_binlog(), log_event_id);
     return nullptr;
   }
-  if (!td_->dialog_manager_->have_input_peer(dialog_id, true, AccessRights::Read)) {
+  if (!td_->dialog_manager_->have_input_peer(dialog_id, true, AccessRights::Read) &&
+      !is_bot_ephemeral_message_channel(dialog_id)) {
     binlog_erase(G()->td_db()->get_binlog(), log_event_id);
     return nullptr;
   }

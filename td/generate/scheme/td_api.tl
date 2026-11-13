@@ -1091,7 +1091,7 @@ inputChatPhotoSticker sticker:chatPhotoSticker = InputChatPhoto;
 //@can_send_video_notes True, if the user can send video notes
 //@can_send_voice_notes True, if the user can send voice notes
 //@can_send_polls True, if the user can send polls and checklists
-//@can_send_other_messages True, if the user can send animations, games, stickers, and dice and use inline bots
+//@can_send_other_messages True, if the user can send animations, games, stickers, widgets, and dice and use inline bots
 //@can_add_link_previews True, if the user may add a link preview to their messages
 //@can_react_to_messages True, if the user can react to messages
 //@can_edit_tag True, if the user may change the tag of self
@@ -6858,7 +6858,7 @@ inputMessageChecklist checklist:inputChecklist = InputMessageContent;
 //@description A message with an HTML widget; for bots only
 //@width Width of the widget; 0 if the widget must occupy the whole width of the message bubble
 //@height Height of the widget; 0 if the height of the widget isn't fixed
-//@html HTML code of the widget; 1-32768 bytes; must not contain zero character and must not exceed 4096 bytes when compressed by zlib with the maximal compression level
+//@html HTML code of the widget; 1-32768 bytes; must not exceed 4096 bytes when compressed by zlib with the maximal compression level
 //@public_data Public data of the widget, which will be available in copies and forwards of the message
 //@chat_data Data of the widget, which is specific to the chat
 //@caption Widget caption; pass null to use an empty caption; 0-getOption("message_caption_length_max") characters
@@ -8448,7 +8448,7 @@ callbackQueryPayloadGame game_short_name:string = CallbackQueryPayload;
 //@url URL to be opened
 callbackQueryAnswer text:string show_alert:Bool url:string = CallbackQueryAnswer;
 
-//@description Describes a TON wallet of the user, which is used in a widget query
+//@description Describes a TON wallet of the user, who is used in a widget query
 //@address Address of the wallet
 //@gram_amount Balance of the wallet, in the smallest units of the cryptocurrency
 //@public_key Public key of the wallet; may be empty if unknown
@@ -8458,15 +8458,15 @@ widgetQueryWallet address:string gram_amount:int64 public_key:bytes state_init:b
 
 //@class WidgetQueryType @description Describes type of a widget query
 
-//@description The query contains data for the bot @with_wallet True, if the TON wallet card of the user that sends the query is sent to the bot along with the query
+//@description The query contains data for the bot @with_wallet True, if the TON wallet card of the user who sends the query is sent to the bot along with the query
 widgetQueryTypeData with_wallet:Bool = WidgetQueryType;
 
-//@description The query contains data signed by a TON wallet of the user that sends the query
+//@description The query contains data signed by a TON wallet of the user who sends the query
 //@wallet The wallet that signed the data
 //@sign_data JSON-serialized signed data
 widgetQueryTypeSignData wallet:widgetQueryWallet sign_data:string = WidgetQueryType;
 
-//@description The query notifies the bot about a transaction sent from a TON wallet of the user that sends the query
+//@description The query notifies the bot about a transaction sent from a TON wallet of the user who sends the query
 //@wallet The wallet from which the transaction was sent
 //@msg_hash Value of msg_hash of the transaction
 widgetQueryTypeSentTransaction wallet:widgetQueryWallet msg_hash:string = WidgetQueryType;

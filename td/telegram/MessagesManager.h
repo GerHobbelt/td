@@ -32,7 +32,6 @@
 #include "td/telegram/InputGroupCallId.h"
 #include "td/telegram/logevent/LogEventHelper.h"
 #include "td/telegram/MessageContentDupType.h"
-#include "td/telegram/MessageContentType.h"
 #include "td/telegram/MessageCopyOptions.h"
 #include "td/telegram/MessageDb.h"
 #include "td/telegram/MessageEffectId.h"
@@ -164,9 +163,6 @@ class MessagesManager final : public Actor {
   ~MessagesManager() final;
 
   static bool is_invalid_poll_message(const telegram_api::Message *message);
-
-  static bool process_send_message_fail_error(int32 &error_code, string &error_message, DialogId dialog_id, bool is_bot,
-                                              bool is_ephemeral, MessageContentType content_type);
 
   static int64 get_required_paid_message_star_count(int32 error_code, Slice error_message);
 
@@ -1792,14 +1788,16 @@ class MessagesManager final : public Actor {
                                              unique_ptr<MessageContent> &&content, bool invert_media,
                                              bool suppress_reply_info, unique_ptr<MessageForwardInfo> forward_info,
                                              DialogId real_forward_from_dialog_id, bool is_copy,
-                                             DialogId send_as_dialog_id, bool is_quick_reply_message);
+                                             DialogId send_as_dialog_id, bool is_quick_reply_message,
+                                             bool is_ephemeral = false);
 
   Message *get_message_to_send(Dialog *d, const MessageTopic &message_topic, MessageInputReplyTo &&input_reply_to,
                                const MessageSendOptions &options, unique_ptr<MessageContent> &&content,
                                bool invert_media, bool *need_update_dialog_pos, bool suppress_reply_info = false,
                                unique_ptr<MessageForwardInfo> forward_info = nullptr,
                                DialogId real_forward_from_dialog_id = DialogId(), bool is_copy = false,
-                               DialogId send_as_dialog_id = DialogId(), bool is_quick_reply_message = false);
+                               DialogId send_as_dialog_id = DialogId(), bool is_quick_reply_message = false,
+                               bool is_ephemeral = false);
 
   int64 begin_send_message(DialogId dialog_id, const Message *m);
 
