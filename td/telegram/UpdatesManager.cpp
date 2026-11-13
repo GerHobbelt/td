@@ -34,6 +34,7 @@
 #include "td/telegram/EmojiStatus.h"
 #include "td/telegram/EphemeralMessageId.h"
 #include "td/telegram/FolderId.h"
+#include "td/telegram/ForumTopicEditedData.h"
 #include "td/telegram/ForumTopicId.h"
 #include "td/telegram/ForumTopicManager.h"
 #include "td/telegram/Global.h"
@@ -4024,6 +4025,17 @@ void UpdatesManager::on_update(tl_object_ptr<telegram_api::updatePinnedForumTopi
   promise.set_value(Unit());
 }
 
+void UpdatesManager::on_update(tl_object_ptr<telegram_api::updateEditForumTopic> update, Promise<Unit> &&promise) {
+  auto edit_icon_custom_emoji_id = (update->flags_ & telegram_api::updateEditForumTopic::ICON_EMOJI_ID_MASK) != 0;
+  auto edit_is_closed = (update->flags_ & telegram_api::updateEditForumTopic::CLOSED_MASK) != 0;
+  auto edit_is_hidden = (update->flags_ & telegram_api::updateEditForumTopic::HIDDEN_MASK) != 0;
+  td_->forum_topic_manager_->on_update_forum_topic_edited(
+      DialogId(update->peer_), ForumTopicId(update->topic_id_),
+      ForumTopicEditedData{std::move(update->title_), edit_icon_custom_emoji_id, update->icon_emoji_id_, edit_is_closed,
+                           update->closed_, edit_is_hidden, update->hidden_});
+  promise.set_value(Unit());
+}
+
 void UpdatesManager::on_update(tl_object_ptr<telegram_api::updatePinnedMessages> update, Promise<Unit> &&promise) {
   int new_pts = update->pts_;
   int pts_count = update->pts_count_;
@@ -4084,8 +4096,17 @@ void UpdatesManager::on_update(tl_object_ptr<telegram_api::updateNotifySettings>
       }
       break;
     }
-    case telegram_api::notifyCommunity::ID:
+    case telegram_api::notifyCommunity::ID: {
+      auto notify_community = static_cast<const telegram_api::notifyCommunity *>(update->peer_.get());
+      CommunityId community_id(notify_community->community_id_);
+      if (community_id.is_valid()) {
+        td_->community_manager_->on_update_community_notify_settings(community_id, std::move(update->notify_settings_),
+                                                                     "updateNotifySettings");
+      } else {
+        LOG(ERROR) << "Receive wrong " << to_string(update);
+      }
       break;
+    }
     default:
       UNREACHABLE();
   }
@@ -5210,33 +5231,32 @@ void UpdatesManager::on_update(tl_object_ptr<telegram_api::updateWebBrowserExcep
 }
 
 void UpdatesManager::on_update(tl_object_ptr<telegram_api::updateBotWidgetQuery> update, Promise<Unit> &&promise) {
-  td_->widget_manager_->on_new_widget_query(update->query_id_, UserId(update->user_id_), DialogId(update->peer_),
-                                            MessageId(ServerMessageId(update->msg_id_)), std::move(update->data_),
-                                            update->chat_instance_, std::move(update->chat_type_), update->widget_id_);
+  td_->widget_manager_->on_new_widget_query(
+      update->query_id_, std::move(update->query_type_), UserId(update->user_id_), DialogId(update->peer_),
+      MessageId(ServerMessageId(update->msg_id_)), std::move(update->data_), update->chat_instance_,
+      std::move(update->chat_type_), update->widget_id_, std::move(update->wallet_card_));
   promise.set_value(Unit());
 }
 
 void UpdatesManager::on_update(tl_object_ptr<telegram_api::updateInlineBotWidgetQuery> update,
                                Promise<Unit> &&promise) {
   td_->widget_manager_->on_new_inline_widget_query(
-      update->query_id_, UserId(update->user_id_), std::move(update->inline_message_id_), std::move(update->data_),
-      update->chat_instance_, std::move(update->chat_type_), update->widget_id_);
+      update->query_id_, std::move(update->query_type_), UserId(update->user_id_),
+      std::move(update->inline_message_id_), std::move(update->data_), update->chat_instance_,
+      std::move(update->chat_type_), update->widget_id_, std::move(update->wallet_card_));
   promise.set_value(Unit());
 }
 
 void UpdatesManager::on_update(tl_object_ptr<telegram_api::updateBotWidgetCopyQuery> update, Promise<Unit> &&promise) {
-  td_->widget_manager_->on_new_widget_copy_query(update->query_id_, UserId(update->user_id_), std::move(update->data_),
-                                                 update->widget_id_);
+  td_->widget_manager_->on_new_widget_copy_query(update->query_id_, std::move(update->query_type_),
+                                                 UserId(update->user_id_), std::move(update->data_), update->widget_id_,
+                                                 std::move(update->wallet_card_));
   promise.set_value(Unit());
 }
 
 // unsupported updates
 
 void UpdatesManager::on_update(tl_object_ptr<telegram_api::updateNewStoryReaction> update, Promise<Unit> &&promise) {
-  promise.set_value(Unit());
-}
-
-void UpdatesManager::on_update(tl_object_ptr<telegram_api::updateEditForumTopic> update, Promise<Unit> &&promise) {
   promise.set_value(Unit());
 }
 

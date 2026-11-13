@@ -833,6 +833,7 @@ userTypeDeleted = UserType;
 //@can_read_all_group_messages True, if the bot can read all messages in basic group or supergroup chats and not just those addressed to the bot. In private and channel chats a bot can always read all messages
 //@has_main_web_app True, if the bot has the main Web App
 //@has_topics True, if the bot has topics
+//@has_topic_sidebar True, if the bot has topics, which are shown in a sidebar
 //@allows_users_to_create_topics True, if users can create and delete topics in the chat with the bot
 //@can_manage_bots True, if the bot can manage other bots
 //@is_inline True, if the bot supports inline queries
@@ -843,7 +844,7 @@ userTypeDeleted = UserType;
 //@can_connect_to_business True, if the bot supports connection to user accounts for chat automation
 //@can_be_added_to_attachment_menu True, if the bot can be added to attachment or side menu
 //@active_user_count The number of recently active users of the bot
-userTypeBot can_be_edited:Bool can_join_groups:Bool can_read_all_group_messages:Bool has_main_web_app:Bool has_topics:Bool allows_users_to_create_topics:Bool can_manage_bots:Bool is_inline:Bool inline_query_placeholder:string supports_guest_queries:Bool is_guard:Bool need_location:Bool can_connect_to_business:Bool can_be_added_to_attachment_menu:Bool active_user_count:int32 = UserType;
+userTypeBot can_be_edited:Bool can_join_groups:Bool can_read_all_group_messages:Bool has_main_web_app:Bool has_topics:Bool has_topic_sidebar:Bool allows_users_to_create_topics:Bool can_manage_bots:Bool is_inline:Bool inline_query_placeholder:string supports_guest_queries:Bool is_guard:Bool need_location:Bool can_connect_to_business:Bool can_be_added_to_attachment_menu:Bool active_user_count:int32 = UserType;
 
 //@description No information on the user besides the user identifier is available, yet this user has not been deleted.
 //-This object is extremely rare and must be handled like a deleted user. It is not possible to perform any actions on users of this type
@@ -2669,6 +2670,71 @@ profileAccentColors palette_colors:vector<int32> background_colors:vector<int32>
 profileAccentColor id:int32 light_theme_colors:profileAccentColors dark_theme_colors:profileAccentColors min_supergroup_chat_boost_level:int32 min_channel_chat_boost_level:int32 = ProfileAccentColor;
 
 
+//@class NotificationSettingsScope @description Describes the types of chats to which notification settings are relevant
+
+//@description Notification settings applied to all private and secret chats when the corresponding chat setting has a default value
+notificationSettingsScopePrivateChats = NotificationSettingsScope;
+
+//@description Notification settings applied to all basic group and supergroup chats when the corresponding chat setting has a default value
+notificationSettingsScopeGroupChats = NotificationSettingsScope;
+
+//@description Notification settings applied to all channel chats when the corresponding chat setting has a default value
+notificationSettingsScopeChannelChats = NotificationSettingsScope;
+
+
+//@description Contains information about notification settings for a chat or a forum topic
+//@use_default_mute_for If true, the value for the relevant type of chat or the forum chat is used instead of mute_for
+//@mute_for Time left before notifications will be unmuted, in seconds
+//@use_default_sound If true, the value for the relevant type of chat or the forum chat is used instead of sound_id
+//@sound_id Identifier of the notification sound to be played for messages; 0 if sound is disabled
+//@use_default_show_preview If true, the value for the relevant type of chat or the forum chat is used instead of show_preview
+//@show_preview True, if message content must be displayed in notifications
+//@use_default_mute_stories If true, the value for the relevant type of chat is used instead of mute_stories
+//@mute_stories True, if story notifications are disabled for the chat
+//@use_default_story_sound If true, the value for the relevant type of chat is used instead of story_sound_id
+//@story_sound_id Identifier of the notification sound to be played for stories; 0 if sound is disabled
+//@use_default_show_story_poster If true, the value for the relevant type of chat is used instead of show_story_poster
+//@show_story_poster True, if the chat that posted a story must be displayed in notifications
+//@use_default_disable_pinned_message_notifications If true, the value for the relevant type of chat or the forum chat is used instead of disable_pinned_message_notifications
+//@disable_pinned_message_notifications If true, notifications for incoming pinned messages will be created as for an ordinary unread message
+//@use_default_disable_mention_notifications If true, the value for the relevant type of chat or the forum chat is used instead of disable_mention_notifications
+//@disable_mention_notifications If true, notifications for messages with mentions will be created as for an ordinary unread message
+chatNotificationSettings use_default_mute_for:Bool mute_for:int32 use_default_sound:Bool sound_id:int64 use_default_show_preview:Bool show_preview:Bool use_default_mute_stories:Bool mute_stories:Bool use_default_story_sound:Bool story_sound_id:int64 use_default_show_story_poster:Bool show_story_poster:Bool use_default_disable_pinned_message_notifications:Bool disable_pinned_message_notifications:Bool use_default_disable_mention_notifications:Bool disable_mention_notifications:Bool = ChatNotificationSettings;
+
+//@description Contains information about notification settings for several chats
+//@mute_for Time left before notifications will be unmuted, in seconds
+//@sound_id Identifier of the notification sound to be played; 0 if sound is disabled; pass -1 to use the app-dependent default sound
+//@show_preview True, if message content must be displayed in notifications
+//@use_default_mute_stories If true, story notifications are received only for the first 5 chats from topChatCategoryUsers regardless of the value of mute_stories
+//@mute_stories True, if story notifications are disabled
+//@story_sound_id Identifier of the notification sound to be played for stories; 0 if sound is disabled; pass -1 to use the app-dependent default sound
+//@show_story_poster True, if the chat that posted a story must be displayed in notifications
+//@disable_pinned_message_notifications True, if notifications for incoming pinned messages will be created as for an ordinary unread message
+//@disable_mention_notifications True, if notifications for messages with mentions will be created as for an ordinary unread message
+scopeNotificationSettings mute_for:int32 sound_id:int64 show_preview:Bool use_default_mute_stories:Bool mute_stories:Bool story_sound_id:int64 show_story_poster:Bool disable_pinned_message_notifications:Bool disable_mention_notifications:Bool = ScopeNotificationSettings;
+
+
+//@class ReactionNotificationSource @description Describes sources of reactions for which notifications will be shown
+
+//@description Notifications for reactions are disabled
+reactionNotificationSourceNone = ReactionNotificationSource;
+
+//@description Notifications for reactions are shown only for reactions from contacts
+reactionNotificationSourceContacts = ReactionNotificationSource;
+
+//@description Notifications for reactions are shown for all reactions
+reactionNotificationSourceAll = ReactionNotificationSource;
+
+
+//@description Contains information about notification settings for reactions and poll votes
+//@message_reaction_source Source of message reactions for which notifications are shown
+//@story_reaction_source Source of story reactions for which notifications are shown
+//@poll_vote_source Source of poll votes for which notifications are shown
+//@sound_id Identifier of the notification sound to be played; 0 if sound is disabled; pass -1 to use the app-dependent default sound
+//@show_preview True, if reaction sender and emoji must be displayed in notifications
+reactionNotificationSettings message_reaction_source:ReactionNotificationSource story_reaction_source:ReactionNotificationSource poll_vote_source:ReactionNotificationSource sound_id:int64 show_preview:Bool = ReactionNotificationSettings;
+
+
 //@description Contains identifier of a community @id Community identifier
 communityId id:int53 = CommunityId;
 
@@ -2711,7 +2777,8 @@ communityMemberStatusBanned = CommunityMemberStatus;
 //@date Point in time (Unix timestamp) when the community was joined, or the point in time when the community was created, in case the user is not a member of any chat in the community
 //@status Status of the current user in the community
 //@permissions Actions that non-administrator community members are allowed to take in the community
-community id:int53 have_access:Bool name:string photo:chatPhotoInfo date:int32 status:CommunityMemberStatus permissions:communityPermissions = Community;
+//@are_chats_collapsed True, if all chats of the community are collapsed into one entry in the chat list
+community id:int53 have_access:Bool name:string photo:chatPhotoInfo date:int32 status:CommunityMemberStatus permissions:communityPermissions are_chats_collapsed:Bool = Community;
 
 //@description Describes a chat in a community
 //@chat_id Identifier of the chat in the community
@@ -2725,10 +2792,29 @@ communityChat chat_id:int53 can_view_history:Bool is_hidden:Bool = CommunityChat
 //@administrator_count Number of privileged users in the community; 0 if the current user isn't an administrator of the community
 //@banned_count Number of users banned from the community; 0 if the current user isn't an administrator of the community
 //@add_chat_request_count Number of pending requests for addition of chats to the community; 0 if the current user isn't an administrator of the community
-communityFullInfo photo:chatPhoto chats:vector<communityChat> administrator_count:int32 banned_count:int32 add_chat_request_count:int32 = CommunityFullInfo;
+//@notification_settings Notification settings for the community. Default notification settings are chosen based on the type of a chat in the community
+communityFullInfo photo:chatPhoto chats:vector<communityChat> administrator_count:int32 banned_count:int32 add_chat_request_count:int32 notification_settings:chatNotificationSettings = CommunityFullInfo;
 
 //@description Represents a list of communities @community_ids List of community identifiers
 communities community_ids:vector<int53> = Communities;
+
+//@description Describes a request to add a chat to a community
+//@chat_id Identifier of the chat to be added
+//@is_hidden True, if the chat will be visible only to administrators of the community
+//@sender_user_id Identifier of the user who sent the request
+//@date Point in time (Unix timestamp) when the request was sent
+communityAddChatRequest chat_id:int53 is_hidden:Bool sender_user_id:int53 date:int32 = CommunityAddChatRequest;
+
+//@description Contains a list of requests to add chats to a community
+//@total_count Approximate total number of requests found
+//@requests List of the requests
+//@next_offset The offset for the next getCommunityAddChatRequests request. If empty, then there are no more results
+communityAddChatRequests total_count:int32 requests:vector<communityAddChatRequest> next_offset:string = CommunityAddChatRequests;
+
+//@description Contains information about chats in a community, which are joined or owned by a member of the community
+//@owned_chat_ids Identifiers of the chats owned by the member. The chats will be removed from the community if the member is banned in the community
+//@joined_chat_ids Identifiers of the non-owned chats joined by the member
+communityMemberChats owned_chat_ids:vector<int53> joined_chat_ids:vector<int53> = CommunityMemberChats;
 
 
 //@description Contains description of user rating
@@ -3167,10 +3253,11 @@ basicGroupFullInfo photo:chatPhoto description:string creator_user_id:int53 memb
 //@verification_status Information about verification status of the supergroup or channel; may be null if none
 //@has_direct_messages_group True, if the channel has direct messages group
 //@has_forum_tabs True, if the supergroup is a forum, which topics are shown in the same way as in channel direct messages groups
+//@has_forum_sidebar True, if the supergroup is a forum, which topics are shown in a sidebar. If true, then has_forum_tabs is false
 //@restriction_info Information about the restrictions that must be applied to the corresponding supergroup or channel chat; may be null if none
 //@paid_message_star_count Number of Telegram Stars that must be paid by non-administrator users of the supergroup chat for each sent message
 //@active_story_state State of active stories of the supergroup or channel; may be null if there are no active stories
-supergroup id:int53 usernames:usernames date:int32 status:ChatMemberStatus member_count:int32 boost_level:int32 has_automatic_translation:Bool has_linked_chat:Bool has_location:Bool sign_messages:Bool show_message_sender:Bool join_to_send_messages:Bool join_by_request:Bool is_slow_mode_enabled:Bool is_channel:Bool is_broadcast_group:Bool is_forum:Bool is_direct_messages_group:Bool is_administered_direct_messages_group:Bool verification_status:verificationStatus has_direct_messages_group:Bool has_forum_tabs:Bool restriction_info:restrictionInfo paid_message_star_count:int53 active_story_state:ActiveStoryState = Supergroup;
+supergroup id:int53 usernames:usernames date:int32 status:ChatMemberStatus member_count:int32 boost_level:int32 has_automatic_translation:Bool has_linked_chat:Bool has_location:Bool sign_messages:Bool show_message_sender:Bool join_to_send_messages:Bool join_by_request:Bool is_slow_mode_enabled:Bool is_channel:Bool is_broadcast_group:Bool is_forum:Bool is_direct_messages_group:Bool is_administered_direct_messages_group:Bool verification_status:verificationStatus has_direct_messages_group:Bool has_forum_tabs:Bool has_forum_sidebar:Bool restriction_info:restrictionInfo paid_message_star_count:int53 active_story_state:ActiveStoryState = Supergroup;
 
 //@description Contains full information about a supergroup or channel
 //@photo Chat photo; may be null if empty or unknown. If non-null, then it is the same photo as in chat.photo
@@ -3788,71 +3875,6 @@ downloadedFileCounts active_count:int32 paused_count:int32 completed_count:int32
 //@files The list of files
 //@next_offset The offset for the next request. If empty, then there are no more results
 foundFileDownloads total_counts:downloadedFileCounts files:vector<fileDownload> next_offset:string = FoundFileDownloads;
-
-
-//@class NotificationSettingsScope @description Describes the types of chats to which notification settings are relevant
-
-//@description Notification settings applied to all private and secret chats when the corresponding chat setting has a default value
-notificationSettingsScopePrivateChats = NotificationSettingsScope;
-
-//@description Notification settings applied to all basic group and supergroup chats when the corresponding chat setting has a default value
-notificationSettingsScopeGroupChats = NotificationSettingsScope;
-
-//@description Notification settings applied to all channel chats when the corresponding chat setting has a default value
-notificationSettingsScopeChannelChats = NotificationSettingsScope;
-
-
-//@description Contains information about notification settings for a chat or a forum topic
-//@use_default_mute_for If true, the value for the relevant type of chat or the forum chat is used instead of mute_for
-//@mute_for Time left before notifications will be unmuted, in seconds
-//@use_default_sound If true, the value for the relevant type of chat or the forum chat is used instead of sound_id
-//@sound_id Identifier of the notification sound to be played for messages; 0 if sound is disabled
-//@use_default_show_preview If true, the value for the relevant type of chat or the forum chat is used instead of show_preview
-//@show_preview True, if message content must be displayed in notifications
-//@use_default_mute_stories If true, the value for the relevant type of chat is used instead of mute_stories
-//@mute_stories True, if story notifications are disabled for the chat
-//@use_default_story_sound If true, the value for the relevant type of chat is used instead of story_sound_id
-//@story_sound_id Identifier of the notification sound to be played for stories; 0 if sound is disabled
-//@use_default_show_story_poster If true, the value for the relevant type of chat is used instead of show_story_poster
-//@show_story_poster True, if the chat that posted a story must be displayed in notifications
-//@use_default_disable_pinned_message_notifications If true, the value for the relevant type of chat or the forum chat is used instead of disable_pinned_message_notifications
-//@disable_pinned_message_notifications If true, notifications for incoming pinned messages will be created as for an ordinary unread message
-//@use_default_disable_mention_notifications If true, the value for the relevant type of chat or the forum chat is used instead of disable_mention_notifications
-//@disable_mention_notifications If true, notifications for messages with mentions will be created as for an ordinary unread message
-chatNotificationSettings use_default_mute_for:Bool mute_for:int32 use_default_sound:Bool sound_id:int64 use_default_show_preview:Bool show_preview:Bool use_default_mute_stories:Bool mute_stories:Bool use_default_story_sound:Bool story_sound_id:int64 use_default_show_story_poster:Bool show_story_poster:Bool use_default_disable_pinned_message_notifications:Bool disable_pinned_message_notifications:Bool use_default_disable_mention_notifications:Bool disable_mention_notifications:Bool = ChatNotificationSettings;
-
-//@description Contains information about notification settings for several chats
-//@mute_for Time left before notifications will be unmuted, in seconds
-//@sound_id Identifier of the notification sound to be played; 0 if sound is disabled; pass -1 to use the app-dependent default sound
-//@show_preview True, if message content must be displayed in notifications
-//@use_default_mute_stories If true, story notifications are received only for the first 5 chats from topChatCategoryUsers regardless of the value of mute_stories
-//@mute_stories True, if story notifications are disabled
-//@story_sound_id Identifier of the notification sound to be played for stories; 0 if sound is disabled; pass -1 to use the app-dependent default sound
-//@show_story_poster True, if the chat that posted a story must be displayed in notifications
-//@disable_pinned_message_notifications True, if notifications for incoming pinned messages will be created as for an ordinary unread message
-//@disable_mention_notifications True, if notifications for messages with mentions will be created as for an ordinary unread message
-scopeNotificationSettings mute_for:int32 sound_id:int64 show_preview:Bool use_default_mute_stories:Bool mute_stories:Bool story_sound_id:int64 show_story_poster:Bool disable_pinned_message_notifications:Bool disable_mention_notifications:Bool = ScopeNotificationSettings;
-
-
-//@class ReactionNotificationSource @description Describes sources of reactions for which notifications will be shown
-
-//@description Notifications for reactions are disabled
-reactionNotificationSourceNone = ReactionNotificationSource;
-
-//@description Notifications for reactions are shown only for reactions from contacts
-reactionNotificationSourceContacts = ReactionNotificationSource;
-
-//@description Notifications for reactions are shown for all reactions
-reactionNotificationSourceAll = ReactionNotificationSource;
-
-
-//@description Contains information about notification settings for reactions and poll votes
-//@message_reaction_source Source of message reactions for which notifications are shown
-//@story_reaction_source Source of story reactions for which notifications are shown
-//@poll_vote_source Source of poll votes for which notifications are shown
-//@sound_id Identifier of the notification sound to be played; 0 if sound is disabled; pass -1 to use the app-dependent default sound
-//@show_preview True, if reaction sender and emoji must be displayed in notifications
-reactionNotificationSettings message_reaction_source:ReactionNotificationSource story_reaction_source:ReactionNotificationSource poll_vote_source:ReactionNotificationSource sound_id:int64 show_preview:Bool = ReactionNotificationSettings;
 
 
 //@class DraftMessageContent @description Content of the message draft
@@ -8431,6 +8453,30 @@ callbackQueryPayloadGame game_short_name:string = CallbackQueryPayload;
 //@url URL to be opened
 callbackQueryAnswer text:string show_alert:Bool url:string = CallbackQueryAnswer;
 
+//@description Describes a TON wallet of the user, which is used in a widget query
+//@address Address of the wallet
+//@gram_amount Balance of the wallet, in the smallest units of the cryptocurrency
+//@public_key Public key of the wallet; may be empty if unknown
+//@state_init Serialized StateInit of the wallet contract; must be empty if and only if public_key is empty
+widgetQueryWallet address:string gram_amount:int64 public_key:bytes state_init:bytes = WidgetQueryWallet;
+
+
+//@class WidgetQueryType @description Describes type of a widget query
+
+//@description The query contains data for the bot @with_wallet True, if the TON wallet card of the user that sends the query is sent to the bot along with the query
+widgetQueryTypeData with_wallet:Bool = WidgetQueryType;
+
+//@description The query contains data signed by a TON wallet of the user that sends the query
+//@wallet The wallet that signed the data
+//@sign_data JSON-serialized signed data
+widgetQueryTypeSignData wallet:widgetQueryWallet sign_data:string = WidgetQueryType;
+
+//@description The query notifies the bot about a transaction sent from a TON wallet of the user that sends the query
+//@wallet The wallet from which the transaction was sent
+//@msg_hash Value of msg_hash of the transaction
+widgetQueryTypeSentTransaction wallet:widgetQueryWallet msg_hash:string = WidgetQueryType;
+
+
 //@description Contains an answer to a widget query @data Data returned by the bot
 widgetQueryAnswer data:string = WidgetQueryAnswer;
 
@@ -12092,9 +12138,11 @@ updateNewBusinessCallbackQuery id:int64 sender_user_id:int53 connection_id:strin
 //@message_id Identifier of the message from which the query originated
 //@chat_instance Identifier that uniquely corresponds to the chat to which the message was sent
 //@chat_type Type of the chat to which the message was sent
+//@query_type Type of the query
 //@data Data of the query
 //@widget_id Identifier of the shared widget from which the query originated; 0 if the widget isn't shared
-updateNewWidgetQuery id:int64 sender_user_id:int53 chat_id:int53 message_id:int53 chat_instance:int64 chat_type:string data:bytes widget_id:int64 = Update;
+//@wallet_card TON wallet card of the user who sent the query; may be null if none
+updateNewWidgetQuery id:int64 sender_user_id:int53 chat_id:int53 message_id:int53 chat_instance:int64 chat_type:string query_type:WidgetQueryType data:bytes widget_id:int64 wallet_card:tonWalletCard = Update;
 
 //@description A new incoming widget query from a message sent via a bot; for bots only
 //@id Unique query identifier
@@ -12102,16 +12150,20 @@ updateNewWidgetQuery id:int64 sender_user_id:int53 chat_id:int53 message_id:int5
 //@inline_message_id Identifier of the inline message from which the query originated
 //@chat_instance Identifier that uniquely corresponds to the chat to which the message was sent
 //@chat_type Type of the chat to which the message was sent
+//@query_type Type of the query
 //@data Data of the query
 //@widget_id Identifier of the shared widget from which the query originated; 0 if the widget isn't shared
-updateNewInlineWidgetQuery id:int64 sender_user_id:int53 inline_message_id:string chat_instance:int64 chat_type:string data:bytes widget_id:int64 = Update;
+//@wallet_card TON wallet card of the user who sent the query; may be null if none
+updateNewInlineWidgetQuery id:int64 sender_user_id:int53 inline_message_id:string chat_instance:int64 chat_type:string query_type:WidgetQueryType data:bytes widget_id:int64 wallet_card:tonWalletCard = Update;
 
 //@description A new incoming widget query from a copy of a shared widget; for bots only
 //@id Unique query identifier
 //@sender_user_id Identifier of the user who sent the query
+//@query_type Type of the query
 //@data Data of the query
 //@widget_id Identifier of the shared widget from which the query originated
-updateNewWidgetCopyQuery id:int64 sender_user_id:int53 data:bytes widget_id:int64 = Update;
+//@wallet_card TON wallet card of the user who sent the query; may be null if none
+updateNewWidgetCopyQuery id:int64 sender_user_id:int53 query_type:WidgetQueryType data:bytes widget_id:int64 wallet_card:tonWalletCard = Update;
 
 //@description A new incoming shipping query; for bots only. Only for invoices with flexible price
 //@id Unique query identifier
@@ -12697,6 +12749,9 @@ getInactiveSupergroupChats = Chats;
 //@description Returns a list of channel chats, which can be used as a personal chat
 getSuitablePersonalChats = Chats;
 
+//@description Returns a list of supergroup and channel chats owned by the current user, which can be added to a community
+getSuitableCommunityChats = Chats;
+
 
 //@description Loads more topics in a channel direct messages chat administered by the current user. The loaded topics will be sent through updateDirectMessagesChatTopic.
 //-Topics are sorted by their topic.order in descending order. Returns a 404 error if all topics have been loaded
@@ -12828,6 +12883,11 @@ setCommunityPhoto community_id:int53 photo:InputChatPhoto = Ok;
 //@permissions New permissions of the community
 setCommunityPermissions community_id:int53 permissions:communityPermissions = Ok;
 
+//@description Changes notification settings of a community
+//@community_id Identifier of the community
+//@notification_settings New notification settings for the community
+setCommunityNotificationSettings community_id:int53 notification_settings:chatNotificationSettings = Ok;
+
 //@description Adds a chat to a community. If the current user isn't allowed to change the list of chats in the community, then a request to add the chat
 //-is sent to administrators of the community instead and the method fails with the error "COMMUNITY_REQUEST_CREATED"
 //@community_id Identifier of the community
@@ -12842,6 +12902,43 @@ addCommunityChat community_id:int53 chat_id:int53 is_hidden:Bool = Ok;
 //@community_id Identifier of the community
 //@chat_id Identifier of the chat to remove
 removeCommunityChat community_id:int53 chat_id:int53 = Ok;
+
+//@description Returns pending requests to add chats to a community. Administrators of the community with can_edit_chat_list right receive all requests; other users receive only requests sent by them
+//@community_id Identifier of the community
+//@offset Offset of the first entry to return as received from the previous request; use empty string to get the first chunk of results
+//@limit The maximum number of requests to return
+getCommunityAddChatRequests community_id:int53 offset:string limit:int32 = CommunityAddChatRequests;
+
+//@description Handles a pending request to add a chat to a community; requires can_edit_chat_list administrator right in the community
+//@community_id Identifier of the community
+//@chat_id Identifier of the chat from the request
+//@approve Pass true to approve the request and add the chat to the community; pass false to decline it.
+//-If the community already has the maximum number of chats, then approval fails with the error "COMMUNITY_PEERS_TOO_MUCH"
+processCommunityAddChatRequest community_id:int53 chat_id:int53 approve:Bool = Ok;
+
+//@description Handles all pending requests to add chats to a community; requires can_edit_chat_list administrator right in the community
+//@community_id Identifier of the community
+//@approve Pass true to approve all requests and add the chats to the community; pass false to decline them
+processCommunityAddChatRequests community_id:int53 approve:Bool = Ok;
+
+//@description Changes whether all chats of a community are collapsed into one entry in the chat list
+//@community_id Identifier of the community
+//@are_chats_collapsed Pass true to collapse all chats of the community into one entry in the chat list
+toggleCommunityAreChatsCollapsed community_id:int53 are_chats_collapsed:Bool = Ok;
+
+//@description Bans or unbans a member of a community; requires can_ban_members administrator right in the community. A banned member is banned in all chats of the community.
+//-Administrators of the community can be banned only by the owner of the community and administrators, which can edit administrator rights of the member.
+//-If an owner of a chat in the community is banned, then the chat is removed from the community; in this case, can_edit_chat_list administrator right is also required
+//@community_id Identifier of the community
+//@member_id Identifier of the member to ban or unban
+//@is_banned Pass true to ban the member; pass false to unban the member
+toggleCommunityMemberIsBanned community_id:int53 member_id:MessageSender is_banned:Bool = Ok;
+
+//@description Returns chats in a community, which were joined by a member of the community; requires can_ban_members administrator right in the community.
+//-Can be used to show chats that will be affected by the member ban
+//@community_id Identifier of the community
+//@member_id Identifier of the member
+getCommunityMemberChats community_id:int53 member_id:MessageSender = CommunityMemberChats;
 
 //@description Deletes a community; requires owner privileges @community_id Identifier of the community
 deleteCommunity community_id:int53 = Ok;
@@ -13790,7 +13887,7 @@ getForumTopic chat_id:int53 forum_topic_id:int32 = ForumTopic;
 //-For optimal performance, the number of returned messages is chosen by TDLib and can be smaller than the specified limit
 getForumTopicHistory chat_id:int53 forum_topic_id:int32 from_message_id:int53 offset:int32 limit:int32 = Messages;
 
-//@description Returns an HTTPS link to a topic in a forum supergroup chat. This is an offline method @chat_id Identifier of the chat @forum_topic_id Forum topic identifier
+//@description Returns an HTTPS link to a topic in a forum supergroup chat or a chat with a bot. This is an offline method @chat_id Identifier of the chat @forum_topic_id Forum topic identifier
 getForumTopicLink chat_id:int53 forum_topic_id:int32 = MessageLink;
 
 //@description Returns found forum topics in a forum supergroup chat or a chat with a bot with topics. This is a temporary method for getting information about topic list from the server
@@ -14267,8 +14364,9 @@ answerWidgetQuery widget_query_id:int64 data:string = Ok;
 //@description Sends a widget query to a bot and returns an answer. Returns an error with code 502 if the bot fails to answer the query before the query timeout expires
 //@chat_id Identifier of the chat with the message
 //@message_id Identifier of the widget message from which the query originated. The message must not be scheduled
+//@query_type Type of the query
 //@data Data of the query
-getWidgetQueryAnswer chat_id:int53 message_id:int53 data:bytes = WidgetQueryAnswer;
+getWidgetQueryAnswer chat_id:int53 message_id:int53 query_type:WidgetQueryType data:bytes = WidgetQueryAnswer;
 
 //@description Returns the current public data of a widget. Must be called only if the widget is visible on the screen and asked to poll its public data
 //@chat_id Identifier of the chat with the message
@@ -16491,7 +16589,8 @@ toggleSupergroupHasAggressiveAntiSpamEnabled supergroup_id:int53 has_aggressive_
 //@supergroup_id Identifier of the supergroup
 //@is_forum New value of is_forum
 //@has_forum_tabs New value of has_forum_tabs; ignored if is_forum is false
-toggleSupergroupIsForum supergroup_id:int53 is_forum:Bool has_forum_tabs:Bool = Ok;
+//@has_forum_sidebar New value of has_forum_sidebar; ignored if is_forum is false. Must be false if has_forum_tabs is true
+toggleSupergroupIsForum supergroup_id:int53 is_forum:Bool has_forum_tabs:Bool has_forum_sidebar:Bool = Ok;
 
 //@description Upgrades supergroup to a broadcast group; requires owner privileges in the supergroup @supergroup_id Identifier of the supergroup
 toggleSupergroupIsBroadcastGroup supergroup_id:int53 = Ok;

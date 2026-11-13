@@ -3922,6 +3922,40 @@ class CliClient final : public Actor {
       ChatId chat_id;
       get_args(args, community_id, chat_id);
       send_request(td_api::make_object<td_api::removeCommunityChat>(community_id, chat_id));
+    } else if (op == "gcacr") {
+      CommunityId community_id;
+      string offset;
+      string limit;
+      get_args(args, community_id, offset, limit);
+      send_request(td_api::make_object<td_api::getCommunityAddChatRequests>(community_id, offset, as_limit(limit)));
+    } else if (op == "pcacr") {
+      CommunityId community_id;
+      ChatId chat_id;
+      bool approve;
+      get_args(args, community_id, chat_id, approve);
+      send_request(td_api::make_object<td_api::processCommunityAddChatRequest>(community_id, chat_id, approve));
+    } else if (op == "pcacrs") {
+      CommunityId community_id;
+      bool approve;
+      get_args(args, community_id, approve);
+      send_request(td_api::make_object<td_api::processCommunityAddChatRequests>(community_id, approve));
+    } else if (op == "tcacc") {
+      CommunityId community_id;
+      bool are_chats_collapsed;
+      get_args(args, community_id, are_chats_collapsed);
+      send_request(td_api::make_object<td_api::toggleCommunityAreChatsCollapsed>(community_id, are_chats_collapsed));
+    } else if (op == "tcmib") {
+      CommunityId community_id;
+      string member_id;
+      bool is_banned;
+      get_args(args, community_id, member_id, is_banned);
+      send_request(td_api::make_object<td_api::toggleCommunityMemberIsBanned>(community_id,
+                                                                              as_message_sender(member_id), is_banned));
+    } else if (op == "gcomc") {
+      CommunityId community_id;
+      string member_id;
+      get_args(args, community_id, member_id);
+      send_request(td_api::make_object<td_api::getCommunityMemberChats>(community_id, as_message_sender(member_id)));
     } else if (op == "DeleteCommunity") {
       CommunityId community_id;
       get_args(args, community_id);
@@ -7169,12 +7203,31 @@ class CliClient final : public Actor {
       get_args(args, chat_id, message_id, data);
       send_request(td_api::make_object<td_api::getCallbackQueryAnswer>(
           chat_id, message_id, td_api::make_object<td_api::callbackQueryPayloadData>(data)));
-    } else if (op == "gwqa") {
+    } else if (op == "gwqa" || op == "gwqaw") {
       ChatId chat_id;
       MessageId message_id;
       string data;
       get_args(args, chat_id, message_id, data);
-      send_request(td_api::make_object<td_api::getWidgetQueryAnswer>(chat_id, message_id, data));
+      send_request(td_api::make_object<td_api::getWidgetQueryAnswer>(
+          chat_id, message_id, td_api::make_object<td_api::widgetQueryTypeData>(op == "gwqaw"), data));
+    } else if (op == "gwqas" || op == "gwqat") {
+      ChatId chat_id;
+      MessageId message_id;
+      string address;
+      int64 gram_amount;
+      string public_key;
+      string state_init;
+      string value;
+      string data;
+      get_args(args, chat_id, message_id, address, gram_amount, public_key, state_init, value, data);
+      auto wallet = td_api::make_object<td_api::widgetQueryWallet>(address, gram_amount, public_key, state_init);
+      td_api::object_ptr<td_api::WidgetQueryType> query_type;
+      if (op == "gwqas") {
+        query_type = td_api::make_object<td_api::widgetQueryTypeSignData>(std::move(wallet), value);
+      } else {
+        query_type = td_api::make_object<td_api::widgetQueryTypeSentTransaction>(std::move(wallet), value);
+      }
+      send_request(td_api::make_object<td_api::getWidgetQueryAnswer>(chat_id, message_id, std::move(query_type), data));
     } else if (op == "gwpd") {
       ChatId chat_id;
       MessageId message_id;
@@ -7500,6 +7553,8 @@ class CliClient final : public Actor {
       send_request(td_api::make_object<td_api::getInactiveSupergroupChats>());
     } else if (op == "gspc") {
       send_request(td_api::make_object<td_api::getSuitablePersonalChats>());
+    } else if (op == "gscoc") {
+      send_request(td_api::make_object<td_api::getSuitableCommunityChats>());
     } else if (op == "cpc") {
       UserId user_id;
       bool force;
@@ -8120,8 +8175,10 @@ class CliClient final : public Actor {
       SupergroupId supergroup_id;
       bool is_forum;
       bool has_forum_tabs;
-      get_args(args, supergroup_id, is_forum, has_forum_tabs);
-      send_request(td_api::make_object<td_api::toggleSupergroupIsForum>(supergroup_id, is_forum, has_forum_tabs));
+      bool has_forum_sidebar;
+      get_args(args, supergroup_id, is_forum, has_forum_tabs, has_forum_sidebar);
+      send_request(td_api::make_object<td_api::toggleSupergroupIsForum>(supergroup_id, is_forum, has_forum_tabs,
+                                                                        has_forum_sidebar));
     } else if (op == "tsibg") {
       SupergroupId supergroup_id;
       get_args(args, supergroup_id);
@@ -8854,7 +8911,7 @@ class CliClient final : public Actor {
           as_notification_settings_scope(args), op == "gcnses"));
     } else if (op == "gsns") {
       send_request(td_api::make_object<td_api::getScopeNotificationSettings>(as_notification_settings_scope(args)));
-    } else if (op == "scns" || op == "ssns" || op == "sftns") {
+    } else if (op == "scns" || op == "ssns" || op == "sftns" || op == "scons") {
       string scope;
       string mute_for;
       int64 sound_id;
@@ -8883,6 +8940,9 @@ class CliClient final : public Actor {
         if (op == "scns") {
           send_request(
               td_api::make_object<td_api::setChatNotificationSettings>(as_chat_id(scope), std::move(settings)));
+        } else if (op == "scons") {
+          send_request(td_api::make_object<td_api::setCommunityNotificationSettings>(as_community_id(scope),
+                                                                                     std::move(settings)));
         } else {
           string chat_id;
           string forum_topic_id;

@@ -476,11 +476,25 @@ class Requests {
 
   void on_request(uint64 id, const td_api::setCommunityPhoto &request);
 
+  void on_request(uint64 id, td_api::setCommunityNotificationSettings &request);
+
   void on_request(uint64 id, const td_api::setCommunityPermissions &request);
 
   void on_request(uint64 id, const td_api::addCommunityChat &request);
 
   void on_request(uint64 id, const td_api::removeCommunityChat &request);
+
+  void on_request(uint64 id, td_api::getCommunityAddChatRequests &request);
+
+  void on_request(uint64 id, const td_api::processCommunityAddChatRequest &request);
+
+  void on_request(uint64 id, const td_api::processCommunityAddChatRequests &request);
+
+  void on_request(uint64 id, const td_api::toggleCommunityAreChatsCollapsed &request);
+
+  void on_request(uint64 id, const td_api::toggleCommunityMemberIsBanned &request);
+
+  void on_request(uint64 id, const td_api::getCommunityMemberChats &request);
 
   void on_request(uint64 id, const td_api::deleteCommunity &request);
 
@@ -515,6 +529,8 @@ class Requests {
   void on_request(uint64 id, const td_api::getInactiveSupergroupChats &request);
 
   void on_request(uint64 id, const td_api::getSuitablePersonalChats &request);
+
+  void on_request(uint64 id, const td_api::getSuitableCommunityChats &request);
 
   void on_request(uint64 id, const td_api::openChat &request);
 

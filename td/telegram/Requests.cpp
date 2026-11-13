@@ -3480,6 +3480,13 @@ void Requests::on_request(uint64 id, const td_api::setCommunityPhoto &request) {
   td_->community_manager_->set_community_photo(CommunityId(request.community_id_), request.photo_, std::move(promise));
 }
 
+void Requests::on_request(uint64 id, td_api::setCommunityNotificationSettings &request) {
+  CHECK_IS_USER();
+  CREATE_OK_REQUEST_PROMISE();
+  td_->community_manager_->set_community_notification_settings(
+      CommunityId(request.community_id_), std::move(request.notification_settings_), std::move(promise));
+}
+
 void Requests::on_request(uint64 id, const td_api::setCommunityPermissions &request) {
   CHECK_IS_USER();
   CREATE_OK_REQUEST_PROMISE();
@@ -3499,6 +3506,53 @@ void Requests::on_request(uint64 id, const td_api::removeCommunityChat &request)
   CREATE_OK_REQUEST_PROMISE();
   td_->community_manager_->remove_community_dialog(CommunityId(request.community_id_), DialogId(request.chat_id_),
                                                    std::move(promise));
+}
+
+void Requests::on_request(uint64 id, td_api::getCommunityAddChatRequests &request) {
+  CHECK_IS_USER();
+  CLEAN_INPUT_STRING(request.offset_);
+  CREATE_REQUEST_PROMISE();
+  td_->community_manager_->get_community_add_dialog_requests(CommunityId(request.community_id_), request.offset_,
+                                                             request.limit_, std::move(promise));
+}
+
+void Requests::on_request(uint64 id, const td_api::processCommunityAddChatRequest &request) {
+  CHECK_IS_USER();
+  CREATE_OK_REQUEST_PROMISE();
+  td_->community_manager_->process_community_add_dialog_request(
+      CommunityId(request.community_id_), DialogId(request.chat_id_), request.approve_, std::move(promise));
+}
+
+void Requests::on_request(uint64 id, const td_api::processCommunityAddChatRequests &request) {
+  CHECK_IS_USER();
+  CREATE_OK_REQUEST_PROMISE();
+  td_->community_manager_->process_community_add_dialog_requests(CommunityId(request.community_id_), request.approve_,
+                                                                 std::move(promise));
+}
+
+void Requests::on_request(uint64 id, const td_api::toggleCommunityAreChatsCollapsed &request) {
+  CHECK_IS_USER();
+  CREATE_OK_REQUEST_PROMISE();
+  td_->community_manager_->toggle_community_are_dialogs_collapsed(CommunityId(request.community_id_),
+                                                                  request.are_chats_collapsed_, std::move(promise));
+}
+
+void Requests::on_request(uint64 id, const td_api::toggleCommunityMemberIsBanned &request) {
+  CHECK_IS_USER();
+  CREATE_OK_REQUEST_PROMISE();
+  TRY_RESULT_PROMISE(promise, participant_dialog_id,
+                     get_message_sender_dialog_id(td_, request.member_id_, false, false));
+  td_->community_manager_->toggle_community_participant_is_banned(
+      CommunityId(request.community_id_), participant_dialog_id, request.is_banned_, std::move(promise));
+}
+
+void Requests::on_request(uint64 id, const td_api::getCommunityMemberChats &request) {
+  CHECK_IS_USER();
+  CREATE_REQUEST_PROMISE();
+  TRY_RESULT_PROMISE(promise, participant_dialog_id,
+                     get_message_sender_dialog_id(td_, request.member_id_, false, false));
+  td_->community_manager_->get_community_participant_dialogs(CommunityId(request.community_id_), participant_dialog_id,
+                                                             std::move(promise));
 }
 
 void Requests::on_request(uint64 id, const td_api::deleteCommunity &request) {
@@ -3577,6 +3631,12 @@ void Requests::on_request(uint64 id, const td_api::getSuitablePersonalChats &req
   CHECK_IS_USER();
   CREATE_REQUEST_PROMISE();
   td_->chat_manager_->get_created_public_dialogs(PublicDialogType::ForPersonalDialog, std::move(promise), false);
+}
+
+void Requests::on_request(uint64 id, const td_api::getSuitableCommunityChats &request) {
+  CHECK_IS_USER();
+  CREATE_REQUEST_PROMISE();
+  td_->chat_manager_->get_created_public_dialogs(PublicDialogType::ForCommunityDialog, std::move(promise), false);
 }
 
 void Requests::on_request(uint64 id, td_api::searchRecentlyFoundChats &request) {
@@ -7500,7 +7560,7 @@ void Requests::on_request(uint64 id, const td_api::toggleSupergroupIsForum &requ
   CHECK_IS_USER();
   CREATE_OK_REQUEST_PROMISE();
   td_->chat_manager_->toggle_channel_is_forum(ChannelId(request.supergroup_id_), request.is_forum_,
-                                              request.has_forum_tabs_, std::move(promise));
+                                              request.has_forum_tabs_, request.has_forum_sidebar_, std::move(promise));
 }
 
 void Requests::on_request(uint64 id, const td_api::toggleSupergroupIsBroadcastGroup &request) {
@@ -8816,7 +8876,7 @@ void Requests::on_request(uint64 id, td_api::getWidgetQueryAnswer &request) {
   CHECK_IS_USER();
   CREATE_REQUEST_PROMISE();
   td_->widget_manager_->send_widget_query({DialogId(request.chat_id_), MessageId(request.message_id_)},
-                                          std::move(request.data_), std::move(promise));
+                                          std::move(request.query_type_), std::move(request.data_), std::move(promise));
 }
 
 void Requests::on_request(uint64 id, const td_api::getWidgetPublicData &request) {
