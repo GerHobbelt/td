@@ -7,6 +7,7 @@
 #include "td/telegram/MessagesManager.h"
 
 #include "td/telegram/AccountManager.h"
+#include "td/telegram/AiComposeStyle.h"
 #include "td/telegram/AiComposeStyle.hpp"
 #include "td/telegram/AuthManager.h"
 #include "td/telegram/BackgroundInfo.hpp"
@@ -1076,67 +1077,6 @@ class GetSearchResultPositionsQuery final : public Td::ResultHandler {
 
   void on_error(Status status) final {
     td_->dialog_manager_->on_get_dialog_error(dialog_id_, status, "GetSearchResultPositionsQuery");
-    promise_.set_error(std::move(status));
-  }
-};
-
-class GetSearchCountersQuery final : public Td::ResultHandler {
-  Promise<int32> promise_;
-  DialogId dialog_id_;
-  MessageTopic message_topic_;
-  MessageSearchFilter filter_;
-
- public:
-  explicit GetSearchCountersQuery(Promise<int32> &&promise) : promise_(std::move(promise)) {
-  }
-
-  void send(DialogId dialog_id, MessageTopic message_topic, MessageSearchFilter filter) {
-    auto input_peer = td_->dialog_manager_->get_input_peer(dialog_id, AccessRights::Read);
-    if (input_peer == nullptr) {
-      return promise_.set_error(400, "Can't access the chat");
-    }
-
-    dialog_id_ = dialog_id;
-    message_topic_ = message_topic;
-    filter_ = filter;
-
-    CHECK(filter != MessageSearchFilter::Empty);
-    CHECK(filter != MessageSearchFilter::UnreadMention);
-    CHECK(filter != MessageSearchFilter::FailedToSend);
-    CHECK(filter != MessageSearchFilter::UnreadReaction);
-    CHECK(filter != MessageSearchFilter::UnreadPollVote);
-    vector<telegram_api::object_ptr<telegram_api::MessagesFilter>> filters;
-    filters.push_back(get_input_messages_filter(filter));
-
-    auto saved_input_peer = message_topic.get_saved_input_peer(td_);
-    auto top_msg_id = message_topic.get_input_top_msg_id();
-    int32 flags = 0;
-    if (top_msg_id != 0) {
-      flags |= telegram_api::messages_getSearchCounters::TOP_MSG_ID_MASK;
-    }
-    send_query(G()->net_query_creator().create(telegram_api::messages_getSearchCounters(
-        flags, std::move(input_peer), std::move(saved_input_peer), top_msg_id, std::move(filters))));
-  }
-
-  void on_result(BufferSlice packet) final {
-    auto result_ptr = fetch_result<telegram_api::messages_getSearchCounters>(packet);
-    if (result_ptr.is_error()) {
-      return on_error(result_ptr.move_as_error());
-    }
-
-    auto result = result_ptr.move_as_ok();
-    if (result.size() != 1 || result[0]->filter_->get_id() != get_input_messages_filter(filter_)->get_id()) {
-      LOG(ERROR) << "Receive unexpected response for get message count in " << dialog_id_ << " with filter " << filter_
-                 << ": " << to_string(result);
-      return on_error(Status::Error(500, "Receive wrong response"));
-    }
-
-    td_->messages_manager_->on_get_dialog_message_count(dialog_id_, message_topic_, filter_, result[0]->count_,
-                                                        std::move(promise_));
-  }
-
-  void on_error(Status status) final {
-    td_->dialog_manager_->on_get_dialog_error(dialog_id_, status, "GetSearchCountersQuery");
     promise_.set_error(std::move(status));
   }
 };
@@ -7948,20 +7888,7 @@ void MessagesManager::on_failed_dialog_messages_search(DialogId dialog_id, int64
   found_dialog_messages_.erase(it);
 }
 
-void MessagesManager::on_get_dialog_message_count(DialogId dialog_id, MessageTopic message_topic,
-                                                  MessageSearchFilter filter, int32 total_count,
-                                                  Promise<int32> &&promise) {
-  LOG(INFO) << "Receive " << total_count << " message count in " << dialog_id << " with filter " << filter;
-  if (total_count < 0) {
-    LOG(ERROR) << "Receive total message count = " << total_count << " in " << dialog_id << " with " << message_topic
-               << " and filter " << filter;
-    total_count = 0;
-  }
-
-  if (!message_topic.is_empty()) {
-    return promise.set_value(std::move(total_count));
-  }
-
+void MessagesManager::on_get_dialog_message_count(DialogId dialog_id, MessageSearchFilter filter, int32 total_count) {
   Dialog *d = get_dialog(dialog_id);
   CHECK(d != nullptr);
   CHECK(filter != MessageSearchFilter::Empty);
@@ -7986,7 +7913,6 @@ void MessagesManager::on_get_dialog_message_count(DialogId dialog_id, MessageTop
       set_dialog_last_pinned_message_id(d, MessageId());
     }
   }
-  promise.set_value(std::move(total_count));
 }
 
 void MessagesManager::on_get_scheduled_server_messages(DialogId dialog_id, uint32 generation,
@@ -15818,8 +15744,7 @@ bool MessagesManager::can_report_message_reactions(DialogId dialog_id, const Mes
 
 bool MessagesManager::can_recognize_message_speech(DialogId dialog_id, const Message *m) const {
   if (td_->auth_manager_->is_bot() || m == nullptr || !m->message_id.is_server() || m->ephemeral_message != nullptr ||
-      dialog_id.get_type() == DialogType::SecretChat ||
-      !td_->option_manager_->get_option_boolean("can_recognize_speech")) {
+      dialog_id.get_type() == DialogType::SecretChat) {
     return false;
   }
   auto content_type = m->content->get_type();
@@ -19558,119 +19483,20 @@ void MessagesManager::on_get_dialog_sparse_message_positions(
   promise.set_value(td_api::make_object<td_api::messagePositions>(positions->count_, std::move(message_positions)));
 }
 
-void MessagesManager::get_dialog_message_count(DialogId dialog_id,
-                                               const td_api::object_ptr<td_api::MessageTopic> &topic_id,
-                                               MessageSearchFilter filter, bool return_local,
-                                               Promise<int32> &&promise) {
-  TRY_RESULT_PROMISE(promise, d, check_dialog_access(dialog_id, true, AccessRights::Read, "get_dialog_message_count"));
-
-  if (filter == MessageSearchFilter::Empty) {
-    return promise.set_error(400, "Can't use searchMessagesFilterEmpty");
+int32 MessagesManager::get_dialog_message_count_local(DialogId dialog_id, MessageSearchFilter filter) const {
+  const Dialog *d = get_dialog(dialog_id);
+  CHECK(d != nullptr);
+  int32 message_count = d->message_count_by_index[message_search_filter_index(filter)];
+  if (message_count == -1 && filter == MessageSearchFilter::UnreadMention) {
+    message_count = d->unread_mention_count;
   }
-  TRY_RESULT_PROMISE(promise, message_topic, MessageTopic::get_message_topic(td_, dialog_id, topic_id));
-
-  if (message_topic.is_saved_messages()) {
-    if (filter == MessageSearchFilter::UnreadMention || filter == MessageSearchFilter::UnreadReaction ||
-        filter == MessageSearchFilter::UnreadPollVote || filter == MessageSearchFilter::FailedToSend) {
-      return promise.set_value(0);
-    }
-    if (return_local) {
-      return promise.set_value(-1);
-    }
-  } else if (!message_topic.is_empty()) {
-    if ((filter == MessageSearchFilter::UnreadMention || filter == MessageSearchFilter::UnreadPollVote) &&
-        message_topic.is_monoforum()) {
-      return promise.set_value(0);
-    }
-    if (filter == MessageSearchFilter::FailedToSend) {
-      // TODO
-      return promise.set_value(0);
-    }
-    if (return_local) {
-      return promise.set_value(-1);
-    }
-    if (message_topic.is_thread()) {
-      return promise.set_error(400, "The specified topic type is unsupported");
-    }
-    if (filter == MessageSearchFilter::UnreadMention || filter == MessageSearchFilter::UnreadReaction ||
-        filter == MessageSearchFilter::UnreadPollVote) {
-      return get_topic_unread_message_count(dialog_id, message_topic, filter, std::move(promise));
-    }
-  } else {
-    auto dialog_type = dialog_id.get_type();
-    int32 message_count = d->message_count_by_index[message_search_filter_index(filter)];
-    if (message_count == -1 && filter == MessageSearchFilter::UnreadMention) {
-      message_count = d->unread_mention_count;
-    }
-    if (message_count == -1 && filter == MessageSearchFilter::UnreadReaction) {
-      message_count = d->unread_reaction_count;
-    }
-    if (message_count == -1 && filter == MessageSearchFilter::UnreadPollVote) {
-      message_count = d->unread_poll_vote_count;
-    }
-    if (message_count != -1 || return_local || dialog_type == DialogType::SecretChat ||
-        filter == MessageSearchFilter::FailedToSend) {
-      return promise.set_value(std::move(message_count));
-    }
+  if (message_count == -1 && filter == MessageSearchFilter::UnreadReaction) {
+    message_count = d->unread_reaction_count;
   }
-
-  get_dialog_message_count_from_server(dialog_id, message_topic, filter, std::move(promise));
-}
-
-void MessagesManager::get_topic_unread_message_count(DialogId dialog_id, const MessageTopic &message_topic,
-                                                     MessageSearchFilter filter, Promise<int32> &&promise) {
-  if (message_topic.is_forum()) {
-    auto query_promise = PromiseCreator::lambda(
-        [filter, promise = std::move(promise)](Result<td_api::object_ptr<td_api::forumTopic>> r_forum_topic) mutable {
-          TRY_RESULT_PROMISE(promise, forum_topic, std::move(r_forum_topic));
-          if (forum_topic == nullptr) {
-            return promise.set_error(400, "Topic not found");
-          }
-          switch (filter) {
-            case MessageSearchFilter::UnreadMention:
-              return promise.set_value(std::move(forum_topic->unread_mention_count_));
-            case MessageSearchFilter::UnreadReaction:
-              return promise.set_value(std::move(forum_topic->unread_reaction_count_));
-            case MessageSearchFilter::UnreadPollVote:
-              return promise.set_value(std::move(forum_topic->unread_poll_vote_count_));
-            default:
-              UNREACHABLE();
-          }
-        });
-    return td_->forum_topic_manager_->get_forum_topic(dialog_id, message_topic.get_forum_topic_id(),
-                                                      std::move(query_promise));
+  if (message_count == -1 && filter == MessageSearchFilter::UnreadPollVote) {
+    message_count = d->unread_poll_vote_count;
   }
-
-  CHECK(message_topic.is_monoforum());
-  CHECK(filter == MessageSearchFilter::UnreadReaction);
-  auto query_promise = PromiseCreator::lambda(
-      [promise = std::move(promise)](Result<td_api::object_ptr<td_api::directMessagesChatTopic>> r_topic) mutable {
-        TRY_RESULT_PROMISE(promise, topic, std::move(r_topic));
-        if (topic == nullptr) {
-          return promise.set_error(400, "Topic not found");
-        }
-        promise.set_value(narrow_cast<int32>(topic->unread_reaction_count_));
-      });
-  td_->saved_messages_manager_->get_monoforum_topic(dialog_id, message_topic.get_monoforum_saved_messages_topic_id(),
-                                                    std::move(query_promise));
-}
-
-void MessagesManager::get_dialog_message_count_from_server(DialogId dialog_id, MessageTopic message_topic,
-                                                           MessageSearchFilter filter, Promise<int32> &&promise) {
-  LOG(INFO) << "Get number of messages in " << dialog_id << " with " << message_topic << " filtered by " << filter
-            << " from the server";
-
-  switch (dialog_id.get_type()) {
-    case DialogType::User:
-    case DialogType::Chat:
-    case DialogType::Channel:
-      td_->create_handler<GetSearchCountersQuery>(std::move(promise))->send(dialog_id, message_topic, filter);
-      break;
-    case DialogType::None:
-    case DialogType::SecretChat:
-    default:
-      UNREACHABLE();
-  }
+  return message_count;
 }
 
 void MessagesManager::get_dialog_message_position(MessageFullId message_full_id, MessageSearchFilter filter,
@@ -35581,6 +35407,7 @@ void MessagesManager::on_get_channel_difference(DialogId dialog_id, int32 reques
             << " and limit = " << request_limit << " from " << source << ": " << to_string(difference_ptr);
 
   bool have_new_messages = false;
+  vector<telegram_api::object_ptr<telegram_api::ForumTopic>> forum_topics;
   switch (difference_ptr->get_id()) {
     case telegram_api::updates_channelDifferenceEmpty::ID:
       if (d == nullptr) {
@@ -35595,8 +35422,7 @@ void MessagesManager::on_get_channel_difference(DialogId dialog_id, int32 reques
       have_new_messages = !difference->new_messages_.empty();
       td_->user_manager_->on_get_users(std::move(difference->users_), "updates.channelDifference");
       td_->chat_manager_->on_get_chats(std::move(difference->chats_), "updates.channelDifference");
-      td_->forum_topic_manager_->on_get_forum_topic_infos(dialog_id, std::move(difference->topics_),
-                                                          "updates.channelDifference");
+      forum_topics = std::move(difference->topics_);
       for (const auto &message : difference->new_messages_) {
         if (is_invalid_poll_message(message.get())) {
           LOG(ERROR) << "Receive invalid poll message in updates.channelDifference: " << oneline(to_string(message));
@@ -35612,8 +35438,7 @@ void MessagesManager::on_get_channel_difference(DialogId dialog_id, int32 reques
       have_new_messages = difference->dialog_->get_id() == telegram_api::dialog::ID && !difference->messages_.empty();
       td_->user_manager_->on_get_users(std::move(difference->users_), "updates.channelDifferenceTooLong");
       td_->chat_manager_->on_get_chats(std::move(difference->chats_), "updates.channelDifferenceTooLong");
-      td_->forum_topic_manager_->on_get_forum_topic_infos(dialog_id, std::move(difference->topics_),
-                                                          "updates.channelDifferenceTooLong");
+      forum_topics = std::move(difference->topics_);
       break;
     }
     default:
@@ -35626,6 +35451,8 @@ void MessagesManager::on_get_channel_difference(DialogId dialog_id, int32 reques
   if (d == nullptr) {
     d = add_dialog_for_new_message(dialog_id, have_new_messages, &need_update_dialog_pos, "on_get_channel_difference");
   }
+  // forum topics must be processed after the chat is created, because ForumTopicInfo force-creates the chat
+  td_->forum_topic_manager_->on_get_forum_topic_infos(dialog_id, std::move(forum_topics), "on_get_channel_difference");
 
   int32 cur_pts = d->pts <= 0 ? 1 : d->pts;
   LOG_IF(ERROR, cur_pts != request_pts) << "Channel PTS has changed from " << request_pts << " to " << d->pts << " in "

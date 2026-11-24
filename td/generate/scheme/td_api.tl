@@ -916,8 +916,9 @@ botSettingInlineQueryPlaceholder placeholder:string = BotSetting;
 botSettingNeedLocation need_location:Bool = BotSetting;
 
 //@description A setting for managing the share of chosen inline query results that are received by the bot in updateNewChosenInlineResult
-//@per_mille The number of chosen inline query results that are received by the bot for each 1000 chosen results; 0-1000
-botSettingInlineFeedback per_mille:int32 = BotSetting;
+//@share_denominator Denominator of the share of chosen inline query results that are received by the bot; the bot receives 1 out of share_denominator chosen results.
+//-Must be one of 1, 10, 100, or 1000; pass 0 to stop receiving chosen inline query results
+botSettingInlineFeedback share_denominator:int32 = BotSetting;
 
 //@description A setting for managing whether the bot can be invited to basic group and supergroup chats
 //@can_join_groups True, if the bot can be invited to basic group and supergroup chats
@@ -1310,32 +1311,32 @@ giftPurchaseOfferStateAccepted = GiftPurchaseOfferState;
 giftPurchaseOfferStateRejected = GiftPurchaseOfferState;
 
 
-//@class GiftOnchainPurchaseOfferState @description Describes state of an on-chain gift purchase offer
+//@class GiftOnChainPurchaseOfferState @description Describes state of an on-chain gift purchase offer
 
 //@description The offer is waiting for a response from the owner of the gift
-giftOnchainPurchaseOfferStatePending = GiftOnchainPurchaseOfferState;
+giftOnChainPurchaseOfferStatePending = GiftOnChainPurchaseOfferState;
 
 //@description The offer was accepted and executed on the TON blockchain; the gift is being transferred to the buyer
-giftOnchainPurchaseOfferStateSettled = GiftOnchainPurchaseOfferState;
+giftOnChainPurchaseOfferStateSettled = GiftOnChainPurchaseOfferState;
 
 //@description The offer was accepted and the gift was transferred to the TON wallet of the buyer
-giftOnchainPurchaseOfferStateAccepted = GiftOnchainPurchaseOfferState;
+giftOnChainPurchaseOfferStateAccepted = GiftOnChainPurchaseOfferState;
 
 //@description The offer is being canceled and the buyer is being refunded
-giftOnchainPurchaseOfferStateCanceling = GiftOnchainPurchaseOfferState;
+giftOnChainPurchaseOfferStateCanceling = GiftOnChainPurchaseOfferState;
 
 //@description The offer was declined
 //@refund_amount The amount returned to the buyer, in the smallest units of TON Grams; -1 if unknown
-giftOnchainPurchaseOfferStateDeclined refund_amount:int64 = GiftOnchainPurchaseOfferState;
+giftOnChainPurchaseOfferStateDeclined refund_amount:int64 = GiftOnChainPurchaseOfferState;
 
 //@description The offer was canceled
 //@refund_amount The amount returned to the buyer, in the smallest units of TON Grams; -1 if unknown
 //@fine_amount The fine for the cancellation of the offer, in the smallest units of TON Grams; -1 if unknown
-giftOnchainPurchaseOfferStateCanceled refund_amount:int64 fine_amount:int64 = GiftOnchainPurchaseOfferState;
+giftOnChainPurchaseOfferStateCanceled refund_amount:int64 fine_amount:int64 = GiftOnChainPurchaseOfferState;
 
 //@description The offer has expired and the buyer was refunded
 //@refund_amount The amount returned to the buyer, in the smallest units of TON Grams; -1 if unknown
-giftOnchainPurchaseOfferStateExpired refund_amount:int64 = GiftOnchainPurchaseOfferState;
+giftOnChainPurchaseOfferStateExpired refund_amount:int64 = GiftOnChainPurchaseOfferState;
 
 
 //@class SuggestedPostPrice @description Describes price of a suggested post
@@ -1629,13 +1630,13 @@ giftPurchaseLimits total_count:int32 remaining_count:int32 = GiftPurchaseLimits;
 //@description Describes parameters of a unique gift available for resale
 //@star_count Resale price of the gift in Telegram Stars
 //@gram_cent_count Resale price of the gift in 1/100 of a TON Gram
-//@gram_amount Exact resale price of the gift, in the smallest units of TON Grams; must be passed to getGiftOnchainPurchaseTransaction if upgradedGift.uses_onchain_resale is true
+//@gram_amount Exact resale price of the gift, in the smallest units of TON Grams; must be passed to getGiftOnChainPurchaseTransaction if upgradedGift.uses_on_chain_resale is true
 //@gram_only True, if the gift can be bought only using Grams
-//@is_fixed_onchain True, if the gift is sold on-chain using a fixed-price sale contract
-//@can_be_managed True, if the sale of the gift is managed by the current user. If upgradedGift.uses_onchain_resale is true, then the sale can be canceled
-//-using getGiftOnchainDelistingTransaction, and the price can be changed using getGiftOnchainListingTransaction if is_fixed_onchain is true.
+//@is_fixed_on_chain True, if the gift is sold on-chain using a fixed-price sale contract
+//@can_be_managed True, if the sale of the gift is managed by the current user. If upgradedGift.uses_on_chain_resale is true, then the sale can be canceled
+//-using getGiftOnChainDelistingTransaction, and the price can be changed using getGiftOnChainListingTransaction if is_fixed_on_chain is true.
 //-Otherwise, the price can be changed and the sale can be canceled using setGiftResalePrice
-giftResaleParameters star_count:int53 gram_cent_count:int53 gram_amount:int64 gram_only:Bool is_fixed_onchain:Bool can_be_managed:Bool = GiftResaleParameters;
+giftResaleParameters star_count:int53 gram_cent_count:int53 gram_amount:int64 gram_only:Bool is_fixed_on_chain:Bool can_be_managed:Bool = GiftResaleParameters;
 
 //@description Describes collection of gifts
 //@id Unique identifier of the collection
@@ -1682,10 +1683,10 @@ upgradedGiftOriginOffer price:GiftResalePrice = UpgradedGiftOrigin;
 upgradedGiftOriginCraft = UpgradedGiftOrigin;
 
 //@description The gift was bought on the TON blockchain using a fixed-price sale contract @gram_amount Price paid for the gift, in the smallest units of TON Grams
-upgradedGiftOriginOnchainResale gram_amount:int64 = UpgradedGiftOrigin;
+upgradedGiftOriginOnChainResale gram_amount:int64 = UpgradedGiftOrigin;
 
 //@description The gift was bought through an on-chain purchase offer @gram_amount Price paid for the gift, in the smallest units of TON Grams
-upgradedGiftOriginOnchainOffer gram_amount:int64 = UpgradedGiftOrigin;
+upgradedGiftOriginOnChainOffer gram_amount:int64 = UpgradedGiftOrigin;
 
 
 //@class UpgradedGiftAttributeRarity @description Describes rarity of an upgraded gift attribute
@@ -1800,17 +1801,17 @@ gift id:int64 publisher_chat_id:int53 sticker:sticker star_count:int53 default_s
 //@backdrop Backdrop of the upgraded gift
 //@original_details Information about the originally sent gift; may be null if unknown
 //@colors Colors that can be set for user's name, background of empty chat photo, replies to messages, and link previews; may be null if none or unknown
-//@uses_onchain_resale True, if the gift must be bought, put up for sale, and delisted using getGiftOnchainPurchaseTransaction, getGiftOnchainListingTransaction,
-//-and getGiftOnchainDelistingTransaction; otherwise, sendResoldGift and setGiftResalePrice must be used
+//@uses_on_chain_resale True, if the gift must be bought, put up for sale, and delisted using getGiftOnChainPurchaseTransaction, getGiftOnChainListingTransaction,
+//-and getGiftOnChainDelistingTransaction; otherwise, sendResoldGift and setGiftResalePrice must be used
 //@resale_parameters Resale parameters of the gift; may be null if resale isn't possible
 //@fee_basis_points The fee for the sale of the gift, in basis points; 1 basis point is 0.01%; 0 if unknown. The fee is deducted from the price received by the seller
 //@can_send_purchase_offer True, if an offer to purchase the gift can be sent using sendGiftPurchaseOffer
-//@min_onchain_purchase_offer_gram_amount The minimum price for an on-chain offer to purchase the gift, in the smallest units of TON Grams; 0 if on-chain purchase offers can't be sent for the gift
+//@min_on_chain_purchase_offer_gram_amount The minimum price for an on-chain offer to purchase the gift, in the smallest units of TON Grams; 0 if on-chain purchase offers can't be sent for the gift
 //@craft_probability_per_mille Probability that the gift adds to the chance of successful crafting of a new gift; 0 if the gift can't be used for crafting
 //@value_currency ISO 4217 currency code of the currency in which the value of the gift is represented; may be empty if unavailable
 //@value_amount Estimated value of the gift, in the smallest units of the currency; 0 if unavailable
 //@value_usd_amount Estimated value of the gift in USD; in USD cents; 0 if unavailable
-upgradedGift id:int64 regular_gift_id:int64 publisher_chat_id:int53 title:string name:string number:int32 total_upgraded_count:int32 max_upgraded_count:int32 is_burned:Bool is_crafted:Bool is_premium:Bool is_theme_available:Bool used_theme_chat_id:int53 host_id:MessageSender owner_id:MessageSender owner_address:string owner_name:string gift_address:string can_be_ton_wallet_card_background:Bool model:upgradedGiftModel symbol:upgradedGiftSymbol backdrop:upgradedGiftBackdrop original_details:upgradedGiftOriginalDetails colors:upgradedGiftColors uses_onchain_resale:Bool resale_parameters:giftResaleParameters fee_basis_points:int32 can_send_purchase_offer:Bool min_onchain_purchase_offer_gram_amount:int64 craft_probability_per_mille:int32 value_currency:string value_amount:int53 value_usd_amount:int53 = UpgradedGift;
+upgradedGift id:int64 regular_gift_id:int64 publisher_chat_id:int53 title:string name:string number:int32 total_upgraded_count:int32 max_upgraded_count:int32 is_burned:Bool is_crafted:Bool is_premium:Bool is_theme_available:Bool used_theme_chat_id:int53 host_id:MessageSender owner_id:MessageSender owner_address:string owner_name:string gift_address:string can_be_ton_wallet_card_background:Bool model:upgradedGiftModel symbol:upgradedGiftSymbol backdrop:upgradedGiftBackdrop original_details:upgradedGiftOriginalDetails colors:upgradedGiftColors uses_on_chain_resale:Bool resale_parameters:giftResaleParameters fee_basis_points:int32 can_send_purchase_offer:Bool min_on_chain_purchase_offer_gram_amount:int64 craft_probability_per_mille:int32 value_currency:string value_amount:int53 value_usd_amount:int53 = UpgradedGift;
 
 //@description Contains information about the value of an upgraded gift
 //@currency ISO 4217 currency code of the currency in which the prices are represented
@@ -1852,7 +1853,7 @@ tonWalletMessage destination_address:string gram_amount:int64 send_mode:int32 bo
 //@description Contains information about a transaction that must be sent from the TON wallet of the current user to send, accept, or cancel an on-chain gift purchase offer.
 //-Use sendTonWalletTransaction with regular_transaction_data and gasless_transaction_data created from message and gasless_message respectively
 //-to send the transaction. Successful sending of the transaction doesn't mean that the operation was completed;
-//-the result of the operation must be checked in the corresponding messageUpgradedGiftOnchainPurchaseOffer message in the chat 777000
+//-the result of the operation must be checked in the corresponding messageUpgradedGiftOnChainPurchaseOffer message in the chat 777000
 //@offer_address Address of the smart contract of the offer on the TON blockchain
 //@expiration_date Point in time (Unix timestamp) when the offer will expire
 //@message The message that must be sent for a regular transfer
@@ -1862,9 +1863,9 @@ tonWalletMessage destination_address:string gram_amount:int64 send_mode:int32 bo
 //@forward_amount The amount forwarded with the gift transfer on acceptance of the offer, in the smallest units of TON Grams; 0 if none
 //@fine_amount The expected fine for cancellation of the offer, in the smallest units of TON Grams; 0 if none.
 //-The final fine will be known after the cancellation is executed on the TON blockchain
-giftOnchainPurchaseOfferTransaction offer_address:string expiration_date:int32 message:tonWalletMessage gasless_message:tonWalletMessage rent_budget_amount:int64 execution_allowance_amount:int64 forward_amount:int64 fine_amount:int64 = GiftOnchainPurchaseOfferTransaction;
+giftOnChainPurchaseOfferTransaction offer_address:string expiration_date:int32 message:tonWalletMessage gasless_message:tonWalletMessage rent_budget_amount:int64 execution_allowance_amount:int64 forward_amount:int64 fine_amount:int64 = GiftOnChainPurchaseOfferTransaction;
 
-//@class GiftOnchainSaleTransaction @description Describes a transaction that must be sent from the TON wallet of the current user to buy an upgraded gift on-chain,
+//@class GiftOnChainSaleTransaction @description Describes a transaction that must be sent from the TON wallet of the current user to buy an upgraded gift on-chain,
 //-put it up for sale, change its price, or cancel its sale
 
 //@description The transaction for a gift sold on-chain on Fragment. The transaction consists of one message, which must be sent to nft_address
@@ -1873,14 +1874,14 @@ giftOnchainPurchaseOfferTransaction offer_address:string expiration_date:int32 m
 //@payload Body of the transaction message; may be empty
 //@gram_amount The amount that must be sent with the transaction, in the smallest units of TON Grams
 //@is_gasless_transfer_available True, if the transaction can be sent as a gasless transfer
-giftOnchainSaleTransactionFragment nft_address:string payload:bytes gram_amount:int64 is_gasless_transfer_available:Bool = GiftOnchainSaleTransaction;
+giftOnChainSaleTransactionFragment nft_address:string payload:bytes gram_amount:int64 is_gasless_transfer_available:Bool = GiftOnChainSaleTransaction;
 
 //@description The transaction for a gift sold on-chain using a fixed-price sale contract. All messages must be signed and sent in one transfer in the specified order.
 //-Use sendTonWalletTransaction with regular_transaction_data and gasless_transaction_data created from messages and gasless_messages respectively to send the transaction
 //@sale_address Address of the sale smart contract on the TON blockchain
 //@messages The messages that must be sent for a regular transfer
 //@gasless_messages The messages that must be sent for a gasless transfer instead of messages; empty if gasless transfer isn't available
-giftOnchainSaleTransactionFixedPrice sale_address:string messages:vector<tonWalletMessage> gasless_messages:vector<tonWalletMessage> = GiftOnchainSaleTransaction;
+giftOnChainSaleTransactionFixedPrice sale_address:string messages:vector<tonWalletMessage> gasless_messages:vector<tonWalletMessage> = GiftOnChainSaleTransaction;
 
 //@description Contains result of gift upgrading
 //@gift The upgraded gift
@@ -2627,8 +2628,8 @@ tonWalletTransactionTypeTransfer amount:int64 is_gasless:Bool comment:string is_
 //@is_comment_encrypted True, if the comment is encrypted and must be decrypted using the user's private key
 tonWalletTransactionTypeNftTransfer nft:tonNft is_outgoing:Bool comment:string is_comment_encrypted:Bool = TonWalletTransactionType;
 
-//@description A Telegram gift was minted as a TON NFT directly to the wallet, or a minted gift was linked to or unlinked from a Telegram account;
-//-peer details aren't available for the transaction
+//@description A Telegram gift was minted as a TON NFT directly to the wallet, or a minted gift was linked to or unlinked from a Telegram account.
+//-Information about the other user isn't available
 //@nft The minted or transferred NFT
 //@is_outgoing True, if the transfer is from the wallet to Telegram
 //@is_saved True, if the gift was displayed on the current user's profile page before or after the transfer
@@ -4008,6 +4009,10 @@ messageCalendarDay total_count:int32 message:message = MessageCalendarDay;
 //@days Information about messages sent
 messageCalendar total_count:int32 days:vector<messageCalendarDay> = MessageCalendar;
 
+//@description Contains approximate numbers of messages in a chat
+//@counts Approximate number of messages for each of the requested filters in the same order; -1 for the numbers of messages, which are unknown locally, if only local data was requested
+chatMessageCounts counts:vector<int32> = ChatMessageCounts;
+
 
 //@description Describes a message from a business account as received by a bot
 //@message The message
@@ -4387,8 +4392,7 @@ videoChat group_call_id:int32 has_participants:Bool default_participant_id:Messa
 //@reply_markup_message_id Identifier of the message from which the reply markup needs to be used; 0 if there is no reply markup in the chat
 //@draft_message A draft of a message in the chat; may be null if none
 //@text_composition_parameters Default parameters for text composition with AI in the chat; may be null if none
-//@client_data Application-specific data associated with the chat. (For example, the chat scroll position or local chat notification settings can be stored here.)
-//-Persistent if the message database is used
+//@client_data Application-specific data associated with the chat, for example, the chat scroll position or local chat notification settings. Persistent if the message database is used
 chat id:int53 type:ChatType title:string photo:chatPhotoInfo accent_color_id:int32 background_custom_emoji_id:int64 upgraded_gift_colors:upgradedGiftColors profile_accent_color_id:int32 profile_background_custom_emoji_id:int64 permissions:chatPermissions last_message:message positions:vector<chatPosition> chat_lists:vector<ChatList> message_sender_id:MessageSender block_list:BlockList has_protected_content:Bool is_translatable:Bool is_marked_as_unread:Bool view_as_topics:Bool has_scheduled_messages:Bool has_welcome_messages:Bool can_be_deleted_only_for_self:Bool can_be_deleted_for_all_users:Bool can_be_reported:Bool default_disable_notification:Bool unread_count:int32 last_read_inbox_message_id:int53 last_read_outbox_message_id:int53 unread_mention_count:int32 unread_reaction_count:int32 unread_poll_vote_count:int32 notification_settings:chatNotificationSettings available_reactions:ChatAvailableReactions message_auto_delete_time:int32 emoji_status:emojiStatus background:chatBackground theme:ChatTheme action_bar:ChatActionBar business_bot_manage_bar:businessBotManageBar video_chat:videoChat pending_join_requests:chatJoinRequestsInfo reply_markup_message_id:int53 draft_message:draftMessage text_composition_parameters:textCompositionParameters client_data:string = Chat;
 
 //@description Represents a list of chats @total_count Approximate total number of chats found @chat_ids List of chat identifiers
@@ -6558,7 +6562,7 @@ messageUpgradedGiftPurchaseOfferRejected gift:upgradedGift price:GiftResalePrice
 //@fee_basis_points The fee paid by the buyer in addition to the price, in basis points; 1 basis point is 0.01%
 //@expiration_date Point in time (Unix timestamp) when the offer will expire or has expired
 //@offer_message_id Identifier of the message with the offer if this message was received after the offer has ended; otherwise, 0. May be an identifier of a deleted message
-messageUpgradedGiftOnchainPurchaseOffer gift:upgradedGift is_buyer:Bool state:GiftOnchainPurchaseOfferState offer_address:string gram_amount:int64 fee_basis_points:int32 expiration_date:int32 offer_message_id:int53 = MessageContent;
+messageUpgradedGiftOnChainPurchaseOffer gift:upgradedGift is_buyer:Bool state:GiftOnChainPurchaseOfferState offer_address:string gram_amount:int64 fee_basis_points:int32 expiration_date:int32 offer_message_id:int53 = MessageContent;
 
 //@description Paid messages were refunded @message_count The number of refunded messages @star_count The number of refunded Telegram Stars
 messagePaidMessagesRefunded message_count:int32 star_count:int53 = MessageContent;
@@ -12958,7 +12962,7 @@ getMessageLocally chat_id:int53 message_id:int53 = Message;
 //-the giveaway message for messageGiveawayCompleted, the checklist message for messageChecklistTasksDone and messageChecklistTasksAdded, the message with suggested post information
 //-for messageSuggestedPostApprovalFailed, messageSuggestedPostApproved, messageSuggestedPostDeclined, messageSuggestedPostPaid, and messageSuggestedPostRefunded,
 //-the message with the regular gift that was upgraded for messageUpgradedGift with origin of the type upgradedGiftOriginUpgrade,
-//-the message with the gift purchase offer for messageUpgradedGiftPurchaseOfferRejected and messageUpgradedGiftOnchainPurchaseOffer,
+//-the message with the gift purchase offer for messageUpgradedGiftPurchaseOfferRejected and messageUpgradedGiftOnChainPurchaseOffer,
 //-the message with the request to disable content protection for messageChatHasProtectedContentToggled,
 //-the message with the poll for messagePollOptionAdded and messagePollOptionDeleted,
 //-and the topic creation message for topic messages without a non-bundled replied-to message. Returns a 404 error if the message doesn't exist
@@ -13536,6 +13540,13 @@ getChatMessageCalendar chat_id:int53 topic_id:MessageTopic filter:SearchMessages
 //@return_local Pass true to get the number of messages without sending network requests, or -1 if the number of messages is unknown locally
 getChatMessageCount chat_id:int53 topic_id:MessageTopic filter:SearchMessagesFilter return_local:Bool = Count;
 
+//@description Returns approximate numbers of messages of the specified types in the chat or its topic
+//@chat_id Identifier of the chat in which to count messages
+//@topic_id Pass a topic identifier to get the numbers of messages only in a specific topic; pass null to get the numbers of messages in all topics; message threads aren't supported
+//@filters Filters for message content; searchMessagesFilterEmpty is unsupported in this function
+//@return_local Pass true to get the numbers of messages without sending network requests; -1 is returned for the numbers of messages, which are unknown locally
+getChatMessageCounts chat_id:int53 topic_id:MessageTopic filters:vector<SearchMessagesFilter> return_local:Bool = ChatMessageCounts;
+
 //@description Returns the approximate 1-based position of a message among messages that can be found by the specified filter in the chat and topic. Cannot be used in secret chats
 //@chat_id Identifier of the chat in which to find the message position
 //@topic_id Pass a topic identifier to get the position among messages only in a specific topic; pass null to get the position among all chat messages; message threads aren't supported
@@ -13754,8 +13765,8 @@ recognizeSpeech chat_id:int53 message_id:int53 = Ok;
 //@is_good Pass true if the speech recognition is good
 rateSpeechRecognition chat_id:int53 message_id:int53 is_good:Bool = Ok;
 
-//@description Recognizes speech in an audio file and returns the recognized text; can be used only if getOption("can_recognize_speech"); must not be used in secret chats.
-//-The file must be in OGG format with the Opus codec and must have a size of up to 1 MB
+//@description Recognizes speech in an audio file and returns the recognized text; can be used only if getOption("can_recognize_speech") or speech recognition trial is available;
+//-must not be used in secret chats. The file must be in OGG format with the Opus codec and must have a size of up to 1 MB
 //@audio_file The audio file
 //@recognition_id Unique identifier of the speech recognition, which will be used in updateSpeechRecognitionInFile to send partially recognized text; pass 0 if partial results aren't needed
 recognizeSpeechInFile audio_file:InputFile recognition_id:int64 = Text;
@@ -14330,7 +14341,7 @@ getForumTopicLink chat_id:int53 forum_topic_id:int32 = MessageLink;
 //@limit The maximum number of forum topics to be returned; up to 100. For optimal performance, the number of returned forum topics is chosen by TDLib and can be smaller than the specified limit
 getForumTopics chat_id:int53 query:string icon_custom_emoji_id:int64 exclude_open:Bool exclude_closed:Bool offset_date:int32 offset_message_id:int53 offset_forum_topic_id:int32 limit:int32 = ForumTopics;
 
-//@description Returns the list of custom emoji that are most often used as icons of recent topics in a forum supergroup chat; the list can be empty @chat_id Identifier of the chat
+//@description Returns the list of custom emoji that are most often used as icons of recent topics in a forum supergroup chat @chat_id Identifier of the chat
 getForumTopicPopularIcons chat_id:int53 = Stickers;
 
 //@description Changes the notification settings of a forum topic in a forum supergroup chat or a chat with a bot with topics
@@ -15238,7 +15249,7 @@ toggleChatIsMarkedAsUnread chat_id:int53 is_marked_as_unread:Bool = Ok;
 //@default_disable_notification New value of default_disable_notification
 toggleChatDefaultDisableNotification chat_id:int53 default_disable_notification:Bool = Ok;
 
-//@description Changes reactions available in a chat. Available for basic groups, supergroups, and channels. Requires can_change_info member right
+//@description Changes reactions available in a chat. Available in basic groups, supergroups, and channels. Requires can_change_info member right
 //@chat_id Identifier of the chat
 //@available_reactions Reactions available in the chat. All explicitly specified emoji reactions must be active.
 //-In channel chats, up to the chat's boost level custom emoji reactions can be explicitly specified
@@ -15247,7 +15258,7 @@ setChatAvailableReactions chat_id:int53 available_reactions:ChatAvailableReactio
 //@description Changes application-specific data associated with a chat @chat_id Chat identifier @client_data New value of client_data
 setChatClientData chat_id:int53 client_data:string = Ok;
 
-//@description Changes information about a chat. Available for basic groups, supergroups, and channels. Requires can_change_info member right
+//@description Changes information about a chat. Available in basic groups, supergroups, and channels. Requires can_change_info member right
 //@chat_id Identifier of the chat
 //@param_description New chat description; 0-255 characters
 setChatDescription chat_id:int53 description:string = Ok;
@@ -15269,12 +15280,12 @@ setChatDiscussionGroup chat_id:int53 discussion_chat_id:int53 = Ok;
 //-Requires supergroupFullInfo.can_enable_paid_messages for positive amounts
 setChatDirectMessagesGroup chat_id:int53 is_enabled:Bool paid_message_star_count:int53 = Ok;
 
-//@description Changes the location of a chat. Available only for some location-based supergroups; use supergroupFullInfo.can_set_location to check whether the method can be used
+//@description Changes the location of a chat. Use supergroupFullInfo.can_set_location to check whether the method can be used
 //@chat_id Chat identifier
 //@location New location for the chat; must be valid and not null
 setChatLocation chat_id:int53 location:chatLocation = Ok;
 
-//@description Changes the slow mode delay of a chat. Available only for supergroups; requires can_restrict_members administrator right
+//@description Changes the slow mode delay of a chat. Available only in supergroups; requires can_restrict_members administrator right
 //@chat_id Chat identifier
 //@slow_mode_delay New slow mode delay for the chat, in seconds; must be one of 0, 5, 10, 30, 60, 300, 900, or 3600
 setChatSlowModeDelay chat_id:int53 slow_mode_delay:int32 = Ok;
@@ -15350,7 +15361,7 @@ canTransferOwnership = CanTransferOwnershipResult;
 transferChatOwnership chat_id:int53 user_id:int53 password:string = Ok;
 
 //@description Returns the user who will become the owner of the chat after 7 days if the current user does not return to the supergroup or channel during that period or immediately for basic groups;
-//-requires owner privileges in the chat. Available only for basic groups, supergroups, and channel chats
+//-requires owner privileges in the chat. Available only in basic groups, supergroups, and channel chats
 //@chat_id Chat identifier
 getChatOwnerAfterLeaving chat_id:int53 = User;
 
@@ -15854,12 +15865,12 @@ getMessageImportConfirmationText chat_id:int53 = Text;
 importMessages chat_id:int53 message_file:InputFile attached_files:vector<InputFile> = Ok;
 
 
-//@description Replaces the current primary invite link for a chat with a new primary invite link. Available for basic groups, supergroups, and channels.
+//@description Replaces the current primary invite link for a chat with a new primary invite link. Available in basic groups, supergroups, and channels.
 //-Requires administrator privileges and can_invite_users right
 //@chat_id Chat identifier
 replacePrimaryChatInviteLink chat_id:int53 = ChatInviteLink;
 
-//@description Creates a new invite link for a chat. Available for basic groups, supergroups, and channels. Requires administrator privileges and can_invite_users right in the chat
+//@description Creates a new invite link for a chat. Available in basic groups, supergroups, and channels. Requires administrator privileges and can_invite_users right in the chat
 //@chat_id Chat identifier
 //@name Invite link name; 0-32 characters
 //@expiration_date Point in time (Unix timestamp) when the link will expire; pass 0 if never
@@ -16878,7 +16889,7 @@ getManagedBotAccessSettings bot_user_id:int53 = BotAccessSettings;
 setManagedBotAccessSettings bot_user_id:int53 settings:botAccessSettings = Ok;
 
 //@description Invites users to private chats with a bot owned by the current user. Can be called only if userTypeBot.can_be_edited == true.
-//-Each invited user will receive a message messageBotInvite and the bot will be able to send messages to the user. The request succeeds if at least one user was invited
+//-Each invited user will receive a message of the type messageBotInvite, and the bot will be able to send messages to that user. The request succeeds if at least one user was invited
 //@bot_user_id Identifier of the bot
 //@user_ids Identifiers of the users to invite; 1-10 different users
 inviteUsersToBot bot_user_id:int53 user_ids:vector<int53> = Ok;
@@ -17281,7 +17292,7 @@ transferGift business_connection_id:string received_gift_id:string new_owner_id:
 dropGiftOriginalDetails received_gift_id:string star_count:int53 = Ok;
 
 //@description Sends an upgraded gift that is available for resale to another user or channel chat; gifts already owned by the current user
-//-must be transferred using transferGift and can't be passed to the method. Gifts for which upgradedGift.uses_onchain_resale is true must be bought using getGiftOnchainPurchaseTransaction
+//-must be transferred using transferGift and can't be passed to the method. Gifts for which upgradedGift.uses_on_chain_resale is true must be bought using getGiftOnChainPurchaseTransaction
 //@gift_name Name of the upgraded gift to send
 //@owner_id Identifier of the user or the channel chat that will receive the gift
 //@price The price that the user agreed to pay for the gift
@@ -17307,57 +17318,57 @@ processGiftPurchaseOffer message_id:int53 accept:Bool = Ok;
 //@description Sends an on-chain offer to purchase an upgraded gift for TON Grams; can be used only if getOption("can_use_ton_wallet").
 //-Returns the transaction that must be sent from the TON wallet of the current user to create the offer. The offer is created only after the transaction is executed on the TON blockchain
 //@gift_name Name of the upgraded gift
-//@gram_amount The price offered for the gift, in the smallest units of TON Grams; must be at least upgradedGift.min_onchain_purchase_offer_gram_amount
+//@gram_amount The price offered for the gift, in the smallest units of TON Grams; must be at least upgradedGift.min_on_chain_purchase_offer_gram_amount
 //@duration Duration of the offer, in seconds; must be one of 21600, 43200, 86400, 129600, 172800, or 259200
-sendGiftOnchainPurchaseOffer gift_name:string gram_amount:int64 duration:int32 = GiftOnchainPurchaseOfferTransaction;
+sendGiftOnChainPurchaseOffer gift_name:string gram_amount:int64 duration:int32 = GiftOnChainPurchaseOfferTransaction;
 
 //@description Cancels an on-chain gift purchase offer sent by the current user; can be used only if getOption("can_use_ton_wallet").
 //-A fine may be charged if the offer is canceled before it expires.
 //-Returns the transaction that must be sent from the TON wallet of the current user to cancel the offer. The offer is canceled only after the transaction is executed on the TON blockchain
-//@message_id Identifier of the message messageUpgradedGiftOnchainPurchaseOffer with the offer in the chat 777000
-cancelGiftOnchainPurchaseOffer message_id:int53 = GiftOnchainPurchaseOfferTransaction;
+//@message_id Identifier of the message messageUpgradedGiftOnChainPurchaseOffer with the offer in the chat 777000
+cancelGiftOnChainPurchaseOffer message_id:int53 = GiftOnChainPurchaseOfferTransaction;
 
 //@description Accepts an on-chain gift purchase offer received by the current user; can be used only if getOption("can_use_ton_wallet"). The gift must not be listed for sale.
 //-Other offers for the gift will be canceled after the gift is sold.
 //-Returns the transaction that must be sent from the TON wallet of the current user to accept the offer. The offer is accepted only after the transaction is executed on the TON blockchain
 //-and the gift is transferred to the buyer
-//@message_id Identifier of the message messageUpgradedGiftOnchainPurchaseOffer with the offer in the chat 777000
-acceptGiftOnchainPurchaseOffer message_id:int53 = GiftOnchainPurchaseOfferTransaction;
+//@message_id Identifier of the message messageUpgradedGiftOnChainPurchaseOffer with the offer in the chat 777000
+acceptGiftOnChainPurchaseOffer message_id:int53 = GiftOnChainPurchaseOfferTransaction;
 
 //@description Declines an on-chain gift purchase offer received by the current user. The offer is declined and the buyer is refunded only after the offer is canceled on the TON blockchain
-//@message_id Identifier of the message messageUpgradedGiftOnchainPurchaseOffer with the offer in the chat 777000
-declineGiftOnchainPurchaseOffer message_id:int53 = Ok;
+//@message_id Identifier of the message messageUpgradedGiftOnChainPurchaseOffer with the offer in the chat 777000
+declineGiftOnChainPurchaseOffer message_id:int53 = Ok;
 
-//@description Returns a transaction that must be sent from the TON wallet of the current user to buy an upgraded gift for which upgradedGift.uses_onchain_resale is true;
-//-can be used only if getOption("can_use_ton_wallet"). Gifts for which giftResaleParameters.is_fixed_onchain is true can be bought only if getOption("can_buy_onchain_fixed_price_gifts") is true,
-//-and other gifts can be bought only if getOption("can_buy_onchain_gifts") is true. The type of the returned transaction depends on the type of the sale. The gift will be received by the new owner
+//@description Returns a transaction that must be sent from the TON wallet of the current user to buy an upgraded gift for which upgradedGift.uses_on_chain_resale is true;
+//-can be used only if getOption("can_use_ton_wallet"). Gifts for which giftResaleParameters.is_fixed_on_chain is true can be bought only if getOption("can_buy_on_chain_fixed_price_gifts") is true,
+//-and other gifts can be bought only if getOption("can_buy_on_chain_gifts") is true. The type of the returned transaction depends on the type of the sale. The gift will be received by the new owner
 //-after the transaction is executed on the TON blockchain. If the gift is bought for the current user, then it will be received by the TON wallet of the current user,
 //-and will be shown on the user's profile page if it is still in the wallet
 //@gift_name Name of the upgraded gift
-//@owner_id Identifier of the user or the channel chat that will receive the gift; must be the current user if giftResaleParameters.is_fixed_onchain is false
+//@owner_id Identifier of the user or the channel chat that will receive the gift; must be the current user if giftResaleParameters.is_fixed_on_chain is false
 //@gram_amount The price of the gift, in the smallest units of TON Grams; must be equal to giftResaleParameters.gram_amount. The request fails with the error
 //-"STARGIFT_ONCHAIN_PRICE_CHANGED" if the price has changed. The amount that will be paid can be greater than the price because of blockchain fees
 //@text Text to show along with the gift; 0-getOption("gift_text_length_max") characters. Only Bold, Italic, Underline, Strikethrough, Spoiler, CustomEmoji, and DateTime entities are allowed.
 //-Must be empty if the receiver enabled paid messages and the price of the gift is less than the price of a paid message to the user
 //@is_private Pass true to show the gift text and sender only to the gift receiver; otherwise, everyone will be able to see them
-getGiftOnchainPurchaseTransaction gift_name:string owner_id:MessageSender gram_amount:int64 text:formattedText is_private:Bool = GiftOnchainSaleTransaction;
+getGiftOnChainPurchaseTransaction gift_name:string owner_id:MessageSender gram_amount:int64 text:formattedText is_private:Bool = GiftOnChainSaleTransaction;
 
-//@description Returns a transaction that must be sent from the TON wallet of the current user to put an upgraded gift for which upgradedGift.uses_onchain_resale is true
-//-up for sale, or to change the price of a gift for which giftResaleParameters.is_fixed_onchain and giftResaleParameters.can_be_managed are true; can be used only if getOption("can_use_ton_wallet").
+//@description Returns a transaction that must be sent from the TON wallet of the current user to put an upgraded gift for which upgradedGift.uses_on_chain_resale is true up for sale,
+//-or to change the price of a gift for which giftResaleParameters.is_fixed_on_chain and giftResaleParameters.can_be_managed are true; can be used only if getOption("can_use_ton_wallet").
 //-The type of the sale is chosen by the server. The gift is put up for sale only after the transaction is executed on the TON blockchain and the sale smart contract
 //-confirms that it has received the gift. The price of the gift minus the fee specified in upgradedGift.fee_basis_points will be received by the TON wallet
-//-of the current user when the gift is sold. If giftResaleParameters.is_fixed_onchain is false, then the current sale must be canceled first
-//-using getGiftOnchainDelistingTransaction to change the price of the gift
+//-of the current user when the gift is sold. If giftResaleParameters.is_fixed_on_chain is false, then the current sale must be canceled first
+//-using getGiftOnChainDelistingTransaction to change the price of the gift
 //@gift_name Name of the upgraded gift
 //@gram_amount The price of the gift that the buyer will pay, in the smallest units of TON Grams. The price in 1/100 of a Gram must be in the range
 //-getOption("gift_resale_gram_cent_count_min")-getOption("gift_resale_gram_cent_count_max")
-getGiftOnchainListingTransaction gift_name:string gram_amount:int64 = GiftOnchainSaleTransaction;
+getGiftOnChainListingTransaction gift_name:string gram_amount:int64 = GiftOnChainSaleTransaction;
 
 //@description Returns a transaction that must be sent from the TON wallet of the current user to cancel the on-chain sale of an upgraded gift for which giftResaleParameters.can_be_managed is true;
 //-can be used only if getOption("can_use_ton_wallet"). The sale is canceled only after the transaction is executed on the TON blockchain.
 //-Then, the gift will be in the TON wallet of the current user
 //@gift_name Name of the upgraded gift
-getGiftOnchainDelistingTransaction gift_name:string = GiftOnchainSaleTransaction;
+getGiftOnChainDelistingTransaction gift_name:string = GiftOnChainSaleTransaction;
 
 //@description Returns gifts received by the given user or chat
 //@business_connection_id Unique identifier of the business connection on behalf of which to send the request; for bots only
@@ -17421,23 +17432,23 @@ displayUpgradedGift owner_id:MessageSender name:string = Ok;
 //@description Returns the promotional animation for upgraded gifts
 getUpgradedGiftsPromotionalAnimation = Animation;
 
-//@description Changes the resale price of a unique gift owned by the current user; can be used only for gifts for which upgradedGift.uses_onchain_resale is false
+//@description Changes the resale price of a unique gift owned by the current user; can be used only for gifts for which upgradedGift.uses_on_chain_resale is false
 //@received_gift_id Identifier of the unique gift
 //@price The new price for the unique gift; pass null to disallow gift resale. The current user will receive
 //-getOption("gift_resale_star_earnings_per_mille") Telegram Stars for each 1000 Telegram Stars paid for the gift if the gift price is in Telegram Stars or
 //-getOption("gift_resale_gram_earnings_per_mille") TON Grams for each 1000 Grams paid for the gift if the gift price is in Grams
 setGiftResalePrice received_gift_id:string price:GiftResalePrice = Ok;
 
-//@description Returns upgraded gifts that can be bought from other owners using sendResoldGift or getGiftOnchainPurchaseTransaction
+//@description Returns upgraded gifts that can be bought from other owners using sendResoldGift or getGiftOnChainPurchaseTransaction
 //@gift_id Identifier of the regular gift that was upgraded to a unique gift
 //@order Order in which the results will be sorted
 //@for_crafting Pass true to get only gifts suitable for crafting
 //@for_stars Pass true to get gifts that can be bought using Telegram Stars.
 //-If none of for_stars, for_grams, and for_fragment is true, then gifts that can be bought using Telegram Stars or TON Grams are returned, except gifts sold on-chain.
 //-The filter must be shown only if getOption("show_gift_resale_star_filter") is true and must be selected by default if getOption("select_gift_resale_star_filter_by_default") is true
-//@for_grams Pass true to get gifts that can be bought using TON Grams, including gifts sold on-chain using a fixed-price sale contract if getOption("can_buy_onchain_fixed_price_gifts") is true.
+//@for_grams Pass true to get gifts that can be bought using TON Grams, including gifts sold on-chain using a fixed-price sale contract if getOption("can_buy_on_chain_fixed_price_gifts") is true.
 //-The filter must be shown only if getOption("show_gift_resale_gram_filter") is true and must be selected by default if getOption("select_gift_resale_gram_filter_by_default") is true
-//@for_fragment Pass true to get gifts sold on-chain on Fragment; can be true only if getOption("can_buy_onchain_gifts") is true.
+//@for_fragment Pass true to get gifts sold on-chain on Fragment; may be true only if getOption("can_buy_on_chain_gifts") is true.
 //-Must be false if for_crafting is true or if the gift will be bought for another user or a channel chat
 //@attributes Attributes used to filter gifts. If multiple attributes of the same type are specified, then all of them are allowed.
 //-If no attributes of a specific type are specified, then all values for this attribute type are allowed
@@ -17798,8 +17809,8 @@ disableTonWalletBackupWithProof proof:tonWalletOwnershipProof = Ok;
 sendTonWalletTransfer user_id:int53 address:string amount:int64 comment:string is_comment_encrypted:Bool sending_id:int32 regular_transfer_data:bytes gasless_transfer_data:bytes = TonWalletTransferResult;
 
 //@description Sends a transaction signed by the application from the TON wallet of the current user without adding a message about it to any chat;
-//-can be used only if getOption("can_use_ton_wallet"). Use the method to send transactions described by upgradedGiftDepositInfo, giftOnchainPurchaseOfferTransaction,
-//-and GiftOnchainSaleTransaction objects
+//-can be used only if getOption("can_use_ton_wallet"). Use the method to send transactions described by upgradedGiftDepositInfo, giftOnChainPurchaseOfferTransaction,
+//-and GiftOnChainSaleTransaction objects
 //@regular_transaction_data Serialized signed data for a regular transaction
 //@gasless_transaction_data Serialized signed data for a gasless transaction; pass an empty string to force a regular transaction
 sendTonWalletTransaction regular_transaction_data:bytes gasless_transaction_data:bytes = TonWalletTransferResult;

@@ -4004,9 +4004,22 @@ void Requests::on_request(uint64 id, const td_api::getChatMessageCount &request)
   CHECK_IS_USER();
   CREATE_COUNT_REQUEST_PROMISE();
   DialogId dialog_id(request.chat_id_);
-  td_->messages_manager_->get_dialog_message_count(dialog_id, request.topic_id_,
-                                                   get_message_search_filter(request.filter_), request.return_local_,
-                                                   std::move(promise));
+  td_->message_query_manager_->get_dialog_message_count(dialog_id, request.topic_id_,
+                                                        get_message_search_filter(request.filter_),
+                                                        request.return_local_, std::move(promise));
+}
+
+void Requests::on_request(uint64 id, const td_api::getChatMessageCounts &request) {
+  CHECK_IS_USER();
+  CREATE_REQUEST_PROMISE();
+  auto query_promise = PromiseCreator::lambda([promise = std::move(promise)](Result<vector<int32>> r_counts) mutable {
+    TRY_RESULT_PROMISE(promise, counts, std::move(r_counts));
+    promise.set_value(td_api::make_object<td_api::chatMessageCounts>(std::move(counts)));
+  });
+  DialogId dialog_id(request.chat_id_);
+  td_->message_query_manager_->get_dialog_message_counts(dialog_id, request.topic_id_,
+                                                         transform(request.filters_, get_message_search_filter),
+                                                         request.return_local_, std::move(query_promise));
 }
 
 void Requests::on_request(uint64 id, const td_api::getChatMessagePosition &request) {
@@ -9200,7 +9213,7 @@ void Requests::on_request(uint64 id, const td_api::processGiftPurchaseOffer &req
   td_->star_gift_manager_->process_gift_offer(MessageId(request.message_id_), !request.accept_, std::move(promise));
 }
 
-void Requests::on_request(uint64 id, td_api::sendGiftOnchainPurchaseOffer &request) {
+void Requests::on_request(uint64 id, td_api::sendGiftOnChainPurchaseOffer &request) {
   CHECK_IS_USER();
   CLEAN_INPUT_STRING(request.gift_name_);
   CREATE_REQUEST_PROMISE();
@@ -9208,25 +9221,25 @@ void Requests::on_request(uint64 id, td_api::sendGiftOnchainPurchaseOffer &reque
                                                    std::move(promise));
 }
 
-void Requests::on_request(uint64 id, const td_api::cancelGiftOnchainPurchaseOffer &request) {
+void Requests::on_request(uint64 id, const td_api::cancelGiftOnChainPurchaseOffer &request) {
   CHECK_IS_USER();
   CREATE_REQUEST_PROMISE();
   td_->star_gift_manager_->cancel_gift_onchain_offer(MessageId(request.message_id_), std::move(promise));
 }
 
-void Requests::on_request(uint64 id, const td_api::acceptGiftOnchainPurchaseOffer &request) {
+void Requests::on_request(uint64 id, const td_api::acceptGiftOnChainPurchaseOffer &request) {
   CHECK_IS_USER();
   CREATE_REQUEST_PROMISE();
   td_->star_gift_manager_->accept_gift_onchain_offer(MessageId(request.message_id_), std::move(promise));
 }
 
-void Requests::on_request(uint64 id, const td_api::declineGiftOnchainPurchaseOffer &request) {
+void Requests::on_request(uint64 id, const td_api::declineGiftOnChainPurchaseOffer &request) {
   CHECK_IS_USER();
   CREATE_OK_REQUEST_PROMISE();
   td_->star_gift_manager_->decline_gift_onchain_offer(MessageId(request.message_id_), std::move(promise));
 }
 
-void Requests::on_request(uint64 id, td_api::getGiftOnchainPurchaseTransaction &request) {
+void Requests::on_request(uint64 id, td_api::getGiftOnChainPurchaseTransaction &request) {
   CHECK_IS_USER();
   CLEAN_INPUT_STRING(request.gift_name_);
   CREATE_REQUEST_PROMISE();
@@ -9235,14 +9248,14 @@ void Requests::on_request(uint64 id, td_api::getGiftOnchainPurchaseTransaction &
                                             std::move(request.text_), request.is_private_, std::move(promise));
 }
 
-void Requests::on_request(uint64 id, td_api::getGiftOnchainListingTransaction &request) {
+void Requests::on_request(uint64 id, td_api::getGiftOnChainListingTransaction &request) {
   CHECK_IS_USER();
   CLEAN_INPUT_STRING(request.gift_name_);
   CREATE_REQUEST_PROMISE();
   td_->star_gift_manager_->sell_gift_onchain(request.gift_name_, request.gram_amount_, std::move(promise));
 }
 
-void Requests::on_request(uint64 id, td_api::getGiftOnchainDelistingTransaction &request) {
+void Requests::on_request(uint64 id, td_api::getGiftOnChainDelistingTransaction &request) {
   CHECK_IS_USER();
   CLEAN_INPUT_STRING(request.gift_name_);
   CREATE_REQUEST_PROMISE();
