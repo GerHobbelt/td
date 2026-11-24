@@ -7150,13 +7150,22 @@ class CliClient final : public Actor {
     } else if (op == "gfts") {
       ChatId chat_id;
       string query;
+      CustomEmojiId icon_custom_emoji_id;
+      bool exclude_open;
+      bool exclude_closed;
       int32 offset_date;
       MessageId offset_message_id;
       ForumTopicId offset_forum_topic_id;
       string limit;
-      get_args(args, chat_id, query, offset_date, offset_message_id, offset_forum_topic_id, limit);
-      send_request(td_api::make_object<td_api::getForumTopics>(chat_id, query, offset_date, offset_message_id,
+      get_args(args, chat_id, query, icon_custom_emoji_id, exclude_open, exclude_closed, offset_date, offset_message_id,
+               offset_forum_topic_id, limit);
+      send_request(td_api::make_object<td_api::getForumTopics>(chat_id, query, icon_custom_emoji_id, exclude_open,
+                                                               exclude_closed, offset_date, offset_message_id,
                                                                offset_forum_topic_id, as_limit(limit)));
+    } else if (op == "gftpi") {
+      ChatId chat_id;
+      get_args(args, chat_id);
+      send_request(td_api::make_object<td_api::getForumTopicPopularIcons>(chat_id));
     } else if (op == "tftic") {
       ChatId chat_id;
       ForumTopicId forum_topic_id;
@@ -7822,15 +7831,15 @@ class CliClient final : public Actor {
       send_request(td_api::make_object<td_api::setChatTheme>(chat_id, std::move(theme)));
     } else if (op == "sctcp") {
       ChatId chat_id;
-      string style_name;
       string to_language_code;
+      string style_name;
       bool add_emojis;
       bool fix_text;
-      get_args(args, chat_id, style_name, to_language_code, add_emojis, fix_text);
+      get_args(args, chat_id, to_language_code, style_name, add_emojis, fix_text);
       td_api::object_ptr<td_api::textCompositionParameters> parameters;
-      if (!style_name.empty() || !to_language_code.empty() || add_emojis || fix_text) {
+      if (!to_language_code.empty() || !style_name.empty() || add_emojis || fix_text) {
         parameters =
-            td_api::make_object<td_api::textCompositionParameters>(style_name, to_language_code, add_emojis, fix_text);
+            td_api::make_object<td_api::textCompositionParameters>(to_language_code, style_name, add_emojis, fix_text);
       }
       send_request(td_api::make_object<td_api::setChatTextCompositionParameters>(chat_id, std::move(parameters)));
     } else if (op == "sccd") {
