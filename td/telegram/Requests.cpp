@@ -8441,6 +8441,12 @@ void Requests::on_request(uint64 id, td_api::getGramWithdrawalUrl &request) {
   td_->star_manager_->get_ton_withdrawal_url(request.password_, std::move(promise));
 }
 
+void Requests::on_request(uint64 id, const td_api::withdrawGrams &request) {
+  CHECK_IS_USER();
+  CREATE_OK_REQUEST_PROMISE();
+  td_->star_manager_->withdraw_ton_revenue(std::move(promise));
+}
+
 void Requests::on_request(uint64 id, const td_api::getMessageStatistics &request) {
   CHECK_IS_USER();
   CREATE_REQUEST_PROMISE();
@@ -9153,6 +9159,32 @@ void Requests::on_request(uint64 id, const td_api::processGiftPurchaseOffer &req
   CHECK_IS_USER();
   CREATE_OK_REQUEST_PROMISE();
   td_->star_gift_manager_->process_gift_offer(MessageId(request.message_id_), !request.accept_, std::move(promise));
+}
+
+void Requests::on_request(uint64 id, td_api::sendGiftOnchainPurchaseOffer &request) {
+  CHECK_IS_USER();
+  CLEAN_INPUT_STRING(request.gift_name_);
+  CREATE_REQUEST_PROMISE();
+  td_->star_gift_manager_->send_gift_onchain_offer(request.gift_name_, request.gram_amount_, request.duration_,
+                                                   std::move(promise));
+}
+
+void Requests::on_request(uint64 id, const td_api::cancelGiftOnchainPurchaseOffer &request) {
+  CHECK_IS_USER();
+  CREATE_REQUEST_PROMISE();
+  td_->star_gift_manager_->cancel_gift_onchain_offer(MessageId(request.message_id_), std::move(promise));
+}
+
+void Requests::on_request(uint64 id, const td_api::acceptGiftOnchainPurchaseOffer &request) {
+  CHECK_IS_USER();
+  CREATE_REQUEST_PROMISE();
+  td_->star_gift_manager_->accept_gift_onchain_offer(MessageId(request.message_id_), std::move(promise));
+}
+
+void Requests::on_request(uint64 id, const td_api::declineGiftOnchainPurchaseOffer &request) {
+  CHECK_IS_USER();
+  CREATE_OK_REQUEST_PROMISE();
+  td_->star_gift_manager_->decline_gift_onchain_offer(MessageId(request.message_id_), std::move(promise));
 }
 
 void Requests::on_request(uint64 id, td_api::getReceivedGifts &request) {

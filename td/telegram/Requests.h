@@ -1832,6 +1832,8 @@ class Requests {
 
   void on_request(uint64 id, td_api::getGramWithdrawalUrl &request);
 
+  void on_request(uint64 id, const td_api::withdrawGrams &request);
+
   void on_request(uint64 id, const td_api::getMessageStatistics &request);
 
   void on_request(uint64 id, const td_api::getStoryStatistics &request);
@@ -2011,6 +2013,14 @@ class Requests {
   void on_request(uint64 id, td_api::sendGiftPurchaseOffer &request);
 
   void on_request(uint64 id, const td_api::processGiftPurchaseOffer &request);
+
+  void on_request(uint64 id, td_api::sendGiftOnchainPurchaseOffer &request);
+
+  void on_request(uint64 id, const td_api::cancelGiftOnchainPurchaseOffer &request);
+
+  void on_request(uint64 id, const td_api::acceptGiftOnchainPurchaseOffer &request);
+
+  void on_request(uint64 id, const td_api::declineGiftOnchainPurchaseOffer &request);
 
   void on_request(uint64 id, td_api::getReceivedGifts &request);
 

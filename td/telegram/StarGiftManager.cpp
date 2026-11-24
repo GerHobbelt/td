@@ -1674,6 +1674,124 @@ class ResolveStarGiftOfferQuery final : public Td::ResultHandler {
   }
 };
 
+class SendStarGiftOnchainOfferQuery final : public Td::ResultHandler {
+  Promise<td_api::object_ptr<td_api::giftOnchainPurchaseOfferTransaction>> promise_;
+
+ public:
+  explicit SendStarGiftOnchainOfferQuery(
+      Promise<td_api::object_ptr<td_api::giftOnchainPurchaseOfferTransaction>> &&promise)
+      : promise_(std::move(promise)) {
+  }
+
+  void send(const string &slug, int64 amount, int32 duration) {
+    send_query(G()->net_query_creator().create(
+        telegram_api::payments_sendStarGiftOnchainOffer(slug, amount, duration, Random::secure_int64())));
+  }
+
+  void on_result(BufferSlice packet) final {
+    auto result_ptr = fetch_result<telegram_api::payments_sendStarGiftOnchainOffer>(packet);
+    if (result_ptr.is_error()) {
+      return on_error(result_ptr.move_as_error());
+    }
+
+    auto ptr = result_ptr.move_as_ok();
+    LOG(INFO) << "Receive result for SendStarGiftOnchainOfferQuery: " << to_string(ptr);
+    promise_.set_value(StarGiftManager::get_gift_onchain_purchase_offer_transaction_object(std::move(ptr)));
+  }
+
+  void on_error(Status status) final {
+    promise_.set_error(std::move(status));
+  }
+};
+
+class CancelStarGiftOnchainOfferQuery final : public Td::ResultHandler {
+  Promise<td_api::object_ptr<td_api::giftOnchainPurchaseOfferTransaction>> promise_;
+
+ public:
+  explicit CancelStarGiftOnchainOfferQuery(
+      Promise<td_api::object_ptr<td_api::giftOnchainPurchaseOfferTransaction>> &&promise)
+      : promise_(std::move(promise)) {
+  }
+
+  void send(MessageId message_id) {
+    send_query(G()->net_query_creator().create(
+        telegram_api::payments_cancelStarGiftOnchainOffer(message_id.get_server_message_id().get())));
+  }
+
+  void on_result(BufferSlice packet) final {
+    auto result_ptr = fetch_result<telegram_api::payments_cancelStarGiftOnchainOffer>(packet);
+    if (result_ptr.is_error()) {
+      return on_error(result_ptr.move_as_error());
+    }
+
+    auto ptr = result_ptr.move_as_ok();
+    LOG(INFO) << "Receive result for CancelStarGiftOnchainOfferQuery: " << to_string(ptr);
+    promise_.set_value(StarGiftManager::get_gift_onchain_purchase_offer_transaction_object(std::move(ptr)));
+  }
+
+  void on_error(Status status) final {
+    promise_.set_error(std::move(status));
+  }
+};
+
+class AcceptStarGiftOnchainOfferQuery final : public Td::ResultHandler {
+  Promise<td_api::object_ptr<td_api::giftOnchainPurchaseOfferTransaction>> promise_;
+
+ public:
+  explicit AcceptStarGiftOnchainOfferQuery(
+      Promise<td_api::object_ptr<td_api::giftOnchainPurchaseOfferTransaction>> &&promise)
+      : promise_(std::move(promise)) {
+  }
+
+  void send(MessageId message_id) {
+    send_query(G()->net_query_creator().create(
+        telegram_api::payments_acceptStarGiftOnchainOffer(message_id.get_server_message_id().get())));
+  }
+
+  void on_result(BufferSlice packet) final {
+    auto result_ptr = fetch_result<telegram_api::payments_acceptStarGiftOnchainOffer>(packet);
+    if (result_ptr.is_error()) {
+      return on_error(result_ptr.move_as_error());
+    }
+
+    auto ptr = result_ptr.move_as_ok();
+    LOG(INFO) << "Receive result for AcceptStarGiftOnchainOfferQuery: " << to_string(ptr);
+    promise_.set_value(StarGiftManager::get_gift_onchain_purchase_offer_transaction_object(std::move(ptr)));
+  }
+
+  void on_error(Status status) final {
+    promise_.set_error(std::move(status));
+  }
+};
+
+class DeclineStarGiftOnchainOfferQuery final : public Td::ResultHandler {
+  Promise<Unit> promise_;
+
+ public:
+  explicit DeclineStarGiftOnchainOfferQuery(Promise<Unit> &&promise) : promise_(std::move(promise)) {
+  }
+
+  void send(MessageId message_id) {
+    send_query(G()->net_query_creator().create(
+        telegram_api::payments_declineStarGiftOnchainOffer(message_id.get_server_message_id().get())));
+  }
+
+  void on_result(BufferSlice packet) final {
+    auto result_ptr = fetch_result<telegram_api::payments_declineStarGiftOnchainOffer>(packet);
+    if (result_ptr.is_error()) {
+      return on_error(result_ptr.move_as_error());
+    }
+
+    auto ptr = result_ptr.move_as_ok();
+    LOG(INFO) << "Receive result for DeclineStarGiftOnchainOfferQuery: " << to_string(ptr);
+    td_->updates_manager_->on_get_updates(std::move(ptr), std::move(promise_));
+  }
+
+  void on_error(Status status) final {
+    promise_.set_error(std::move(status));
+  }
+};
+
 class GetSavedStarGiftsQuery final : public Td::ResultHandler {
   Promise<td_api::object_ptr<td_api::receivedGifts>> promise_;
   DialogId dialog_id_;
@@ -3258,6 +3376,65 @@ void StarGiftManager::process_gift_offer(MessageId message_id, bool decline, Pro
     return promise.set_error(400, "Invalid offer message identifier specified");
   }
   td_->create_handler<ResolveStarGiftOfferQuery>(std::move(promise))->send(message_id, decline);
+}
+
+void StarGiftManager::send_gift_onchain_offer(
+    const string &gift_name, int64 gram_amount, int32 duration,
+    Promise<td_api::object_ptr<td_api::giftOnchainPurchaseOfferTransaction>> &&promise) {
+  if (gram_amount <= 0) {
+    return promise.set_error(400, "Invalid amount specified");
+  }
+  td_->create_handler<SendStarGiftOnchainOfferQuery>(std::move(promise))->send(gift_name, gram_amount, duration);
+}
+
+void StarGiftManager::cancel_gift_onchain_offer(
+    MessageId message_id, Promise<td_api::object_ptr<td_api::giftOnchainPurchaseOfferTransaction>> &&promise) {
+  if (!message_id.is_server()) {
+    return promise.set_error(400, "Invalid offer message identifier specified");
+  }
+  td_->create_handler<CancelStarGiftOnchainOfferQuery>(std::move(promise))->send(message_id);
+}
+
+void StarGiftManager::accept_gift_onchain_offer(
+    MessageId message_id, Promise<td_api::object_ptr<td_api::giftOnchainPurchaseOfferTransaction>> &&promise) {
+  if (!message_id.is_server()) {
+    return promise.set_error(400, "Invalid offer message identifier specified");
+  }
+  td_->create_handler<AcceptStarGiftOnchainOfferQuery>(std::move(promise))->send(message_id);
+}
+
+void StarGiftManager::decline_gift_onchain_offer(MessageId message_id, Promise<Unit> &&promise) {
+  if (!message_id.is_server()) {
+    return promise.set_error(400, "Invalid offer message identifier specified");
+  }
+  td_->create_handler<DeclineStarGiftOnchainOfferQuery>(std::move(promise))->send(message_id);
+}
+
+td_api::object_ptr<td_api::tonWalletMessage> StarGiftManager::get_ton_wallet_message_object(
+    telegram_api::object_ptr<telegram_api::payments_starGiftOnchainOfferTxMessage> &&message) {
+  CHECK(message != nullptr);
+  td_api::object_ptr<td_api::tonSmartContractInitialState> initial_state;
+  if (message->init_state_ != nullptr) {
+    initial_state = td_api::make_object<td_api::tonSmartContractInitialState>(
+        message->init_state_->code_.as_slice().str(), message->init_state_->data_.as_slice().str());
+  }
+  return td_api::make_object<td_api::tonWalletMessage>(std::move(message->destination_), message->value_,
+                                                       message->mode_, message->body_.as_slice().str(),
+                                                       std::move(initial_state));
+}
+
+td_api::object_ptr<td_api::giftOnchainPurchaseOfferTransaction>
+StarGiftManager::get_gift_onchain_purchase_offer_transaction_object(
+    telegram_api::object_ptr<telegram_api::payments_starGiftOnchainOfferTx> &&transaction) {
+  CHECK(transaction != nullptr);
+  td_api::object_ptr<td_api::tonWalletMessage> gasless_message;
+  if (transaction->gasless_message_ != nullptr) {
+    gasless_message = get_ton_wallet_message_object(std::move(transaction->gasless_message_));
+  }
+  return td_api::make_object<td_api::giftOnchainPurchaseOfferTransaction>(
+      std::move(transaction->offer_address_), transaction->expires_at_,
+      get_ton_wallet_message_object(std::move(transaction->message_)), std::move(gasless_message),
+      transaction->rent_budget_, transaction->execution_allowance_, transaction->forward_amount_, transaction->fine_);
 }
 
 void StarGiftManager::get_saved_star_gifts(BusinessConnectionId business_connection_id, DialogId dialog_id,

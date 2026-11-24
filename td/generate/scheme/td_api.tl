@@ -1218,6 +1218,34 @@ giftPurchaseOfferStateAccepted = GiftPurchaseOfferState;
 giftPurchaseOfferStateRejected = GiftPurchaseOfferState;
 
 
+//@class GiftOnchainPurchaseOfferState @description Describes state of an on-chain gift purchase offer
+
+//@description The offer is waiting for a response from the owner of the gift
+giftOnchainPurchaseOfferStatePending = GiftOnchainPurchaseOfferState;
+
+//@description The offer was accepted and executed in the TON blockchain; the gift is being transferred to the buyer
+giftOnchainPurchaseOfferStateSettled = GiftOnchainPurchaseOfferState;
+
+//@description The offer was accepted and the gift was transferred to the TON wallet of the buyer
+giftOnchainPurchaseOfferStateAccepted = GiftOnchainPurchaseOfferState;
+
+//@description The offer is being canceled and the buyer is being refunded
+giftOnchainPurchaseOfferStateCanceling = GiftOnchainPurchaseOfferState;
+
+//@description The offer was declined
+//@refund_amount The amount returned to the buyer, in the smallest units of TON Grams; -1 if unknown
+giftOnchainPurchaseOfferStateDeclined refund_amount:int64 = GiftOnchainPurchaseOfferState;
+
+//@description The offer was canceled
+//@refund_amount The amount returned to the buyer, in the smallest units of TON Grams; -1 if unknown
+//@fine_amount The fine for the cancellation of the offer, in the smallest units of TON Grams; -1 if unknown
+giftOnchainPurchaseOfferStateCanceled refund_amount:int64 fine_amount:int64 = GiftOnchainPurchaseOfferState;
+
+//@description The offer has expired and the buyer was refunded
+//@refund_amount The amount returned to the buyer, in the smallest units of TON Grams; -1 if unknown
+giftOnchainPurchaseOfferStateExpired refund_amount:int64 = GiftOnchainPurchaseOfferState;
+
+
 //@class SuggestedPostPrice @description Describes price of a suggested post
 
 //@description Describes price of a suggested post in Telegram Stars
@@ -1666,11 +1694,12 @@ gift id:int64 publisher_chat_id:int53 sticker:sticker star_count:int53 default_s
 //@colors Colors that can be set for user's name, background of empty chat photo, replies to messages and link previews; may be null if none or unknown
 //@resale_parameters Resale parameters of the gift; may be null if resale isn't possible
 //@can_send_purchase_offer True, if an offer to purchase the gift can be sent using sendGiftPurchaseOffer
+//@min_onchain_purchase_offer_gram_amount The minimum price for an on-chain offer to purchase the gift, in the smallest units of TON Grams; 0 if on-chain purchase offers can't be sent for the gift
 //@craft_probability_per_mille Probability that the gift adds to the chance of successful crafting of a new gift; 0 if the gift can't be used for crafting
 //@value_currency ISO 4217 currency code of the currency in which value of the gift is represented; may be empty if unavailable
 //@value_amount Estimated value of the gift; in the smallest units of the currency; 0 if unavailable
 //@value_usd_amount Estimated value of the gift in USD; in USD cents; 0 if unavailable
-upgradedGift id:int64 regular_gift_id:int64 publisher_chat_id:int53 title:string name:string number:int32 total_upgraded_count:int32 max_upgraded_count:int32 is_burned:Bool is_crafted:Bool is_premium:Bool is_theme_available:Bool used_theme_chat_id:int53 host_id:MessageSender owner_id:MessageSender owner_address:string owner_name:string gift_address:string can_be_ton_wallet_card_background:Bool model:upgradedGiftModel symbol:upgradedGiftSymbol backdrop:upgradedGiftBackdrop original_details:upgradedGiftOriginalDetails colors:upgradedGiftColors resale_parameters:giftResaleParameters can_send_purchase_offer:Bool craft_probability_per_mille:int32 value_currency:string value_amount:int53 value_usd_amount:int53 = UpgradedGift;
+upgradedGift id:int64 regular_gift_id:int64 publisher_chat_id:int53 title:string name:string number:int32 total_upgraded_count:int32 max_upgraded_count:int32 is_burned:Bool is_crafted:Bool is_premium:Bool is_theme_available:Bool used_theme_chat_id:int53 host_id:MessageSender owner_id:MessageSender owner_address:string owner_name:string gift_address:string can_be_ton_wallet_card_background:Bool model:upgradedGiftModel symbol:upgradedGiftSymbol backdrop:upgradedGiftBackdrop original_details:upgradedGiftOriginalDetails colors:upgradedGiftColors resale_parameters:giftResaleParameters can_send_purchase_offer:Bool min_onchain_purchase_offer_gram_amount:int64 craft_probability_per_mille:int32 value_currency:string value_amount:int53 value_usd_amount:int53 = UpgradedGift;
 
 //@description Contains information about value of an upgraded gift
 //@currency ISO 4217 currency code of the currency in which the prices are represented
@@ -1682,19 +1711,47 @@ upgradedGift id:int64 regular_gift_id:int64 publisher_chat_id:int53 title:string
 //@last_sale_date Point in time (Unix timestamp) when the upgraded gift was purchased last time; 0 if never
 //@last_sale_price Last purchase price of the gift; in the smallest units of the currency; 0 if the gift has never been resold
 //@is_last_sale_on_fragment True, if the last sale was completed on Fragment
-//@minimum_price The current minimum price of gifts upgraded from the same gift; in the smallest units of the currency; 0 if there are no such gifts
+//@min_price The current minimum price of gifts upgraded from the same gift; in the smallest units of the currency; 0 if there are no such gifts
 //@average_sale_price The average sale price in the last month of gifts upgraded from the same gift; in the smallest units of the currency; 0 if there were no such sales
 //@telegram_listed_gift_count Number of gifts upgraded from the same gift being resold on Telegram
 //@fragment_listed_gift_count Number of gifts upgraded from the same gift being resold on Fragment
 //@fragment_url The HTTPS link to the Fragment for the gift; may be empty if there are no such gifts being sold on Fragment
-upgradedGiftValueInfo currency:string value:int53 is_value_average:Bool initial_sale_date:int32 initial_sale_star_count:int53 initial_sale_price:int53 last_sale_date:int32 last_sale_price:int53 is_last_sale_on_fragment:Bool minimum_price:int53 average_sale_price:int53 telegram_listed_gift_count:int32 fragment_listed_gift_count:int32 fragment_url:string = UpgradedGiftValueInfo;
+upgradedGiftValueInfo currency:string value:int53 is_value_average:Bool initial_sale_date:int32 initial_sale_star_count:int53 initial_sale_price:int53 last_sale_date:int32 last_sale_price:int53 is_last_sale_on_fragment:Bool min_price:int53 average_sale_price:int53 telegram_listed_gift_count:int32 fragment_listed_gift_count:int32 fragment_url:string = UpgradedGiftValueInfo;
 
 //@description Contains information needed to deposit an upgraded gift from the TON wallet of the current user to a Telegram account.
 //-The gift must be transferred by an internal message from the wallet to nft_address with gram_amount attached and with payload as the message body
 //@nft_address Address in TON blockchain to which the message must be sent
 //@payload Body of the NFT transfer message
-//@gram_amount The amount of TON Grams that must be attached to the message to cover fees, in the smallest units of the cryptocurrency; excess amount will be returned to the wallet
+//@gram_amount The amount that must be attached to the message to cover fees, in the smallest units of TON Grams; excess amount will be returned to the wallet
 upgradedGiftDepositInfo nft_address:string payload:bytes gram_amount:int64 = UpgradedGiftDepositInfo;
+
+//@description Describes initial state of a smart contract in the TON blockchain
+//@code Code of the smart contract
+//@data Initial data of the smart contract
+tonSmartContractInitialState code:bytes data:bytes = TonSmartContractInitialState;
+
+//@description Describes an internal message that must be sent from the TON wallet of the current user. The message must be signed and sent without any changes
+//@destination_address Address in the TON blockchain to which the message must be sent
+//@gram_amount The amount that must be attached to the message, in the smallest units of TON Grams; already includes all the required amounts
+//@send_mode Send mode of the message
+//@body Body of the message
+//@initial_state Initial state of the smart contract that must be deployed with the message; may be null if none
+tonWalletMessage destination_address:string gram_amount:int64 send_mode:int32 body:bytes initial_state:tonSmartContractInitialState = TonWalletMessage;
+
+//@description Contains information about a transaction that must be sent from the TON wallet of the current user to send, accept, or cancel an on-chain gift purchase offer.
+//-Use sendTonWalletTransfer with message.destination_address and message.gram_amount as the receiver address and the amount, and with regular_transfer_data and gasless_transfer_data
+//-created from message and gasless_message respectively to send the transaction. Successful sending of the transaction doesn't mean that the operation was completed;
+//-the result of the operation must be checked in the corresponding messageUpgradedGiftOnchainPurchaseOffer message in the chat 777000
+//@offer_address Address of the smart contract of the offer in the TON blockchain
+//@expiration_date Point in time (Unix timestamp) when the offer will expire
+//@message The message that must be sent for a regular transfer
+//@gasless_message The message that must be sent for a gasless transfer; may be null if gasless transfer isn't available
+//@rent_budget_amount The amount included in the message for rent of the offer smart contract, in the smallest units of TON Grams; 0 if none
+//@execution_allowance_amount The amount included in the message for execution of the offer smart contract, in the smallest units of TON Grams; 0 if none
+//@forward_amount The amount forwarded with the gift transfer on acceptance of the offer, in the smallest units of TON Grams; 0 if none
+//@fine_amount The expected fine for cancellation of the offer, in the smallest units of TON Grams; 0 if none.
+//-The final fine will be known after the cancellation is executed in the TON blockchain
+giftOnchainPurchaseOfferTransaction offer_address:string expiration_date:int32 message:tonWalletMessage gasless_message:tonWalletMessage rent_budget_amount:int64 execution_allowance_amount:int64 forward_amount:int64 fine_amount:int64 = GiftOnchainPurchaseOfferTransaction;
 
 //@description Contains result of gift upgrading
 //@gift The upgraded gift
@@ -2219,14 +2276,14 @@ tonTransactionTypeUnsupported = TonTransactionType;
 
 //@description Represents a transaction changing the amount of owned TON Grams
 //@id Unique identifier of the transaction
-//@gram_amount The amount of added owned Grams, in the smallest units of the cryptocurrency; negative for outgoing transactions
+//@gram_amount The added amount, in the smallest units of TON Grams; negative for outgoing transactions
 //@is_refund True, if the transaction is a refund of a previous transaction
 //@date Point in time (Unix timestamp) when the transaction was completed
 //@type Type of the transaction
 tonTransaction id:string gram_amount:int53 is_refund:Bool date:int32 type:TonTransactionType = TonTransaction;
 
 //@description Represents a list of TON Gram transactions
-//@gram_amount The total amount of owned Grams, in the smallest units of the cryptocurrency
+//@gram_amount The total owned amount, in the smallest units of TON Grams
 //@transactions List of Gram transactions
 //@next_offset The offset for the next request. If empty, then there are no more results
 tonTransactions gram_amount:int53 transactions:vector<tonTransaction> next_offset:string = TonTransactions;
@@ -2353,7 +2410,7 @@ onRampPaymentSession session_id:string expiration_date:int32 url:string = OnRamp
 //@description Describes state of the wallet of the current user in the TON blockchain
 //@address Address of the wallet; may be empty if none
 //@public_key Public key of the wallet; may be empty if none
-//@gram_amount The total amount of owned TON Grams, in the smallest units of the cryptocurrency
+//@gram_amount The total owned amount, in the smallest units of TON Grams
 //@is_being_created True, if the wallet is being created
 //@is_backup_enabled True, if backup for the wallet key is enabled
 //@can_enable_backup True, if the user can enable backup for the wallet key
@@ -2394,7 +2451,7 @@ tonWalletCardSticker position:areaPosition nft:tonNft = TonWalletCardSticker;
 
 //@description Describes a TON wallet card, which is shown on the profile page of a user to everyone
 //@address Address of the wallet
-//@gram_amount Balance of the wallet, in the smallest units of the cryptocurrency; may be slightly outdated
+//@gram_amount Balance of the wallet, in the smallest units of TON Grams; may be slightly outdated
 //@stickers Stickers placed on the card
 //@background_nft_address Address of the NFT of one of the stickers, whose colors must be used for the card background; may be empty if the default background must be used
 tonWalletCard address:string gram_amount:int64 stickers:vector<tonWalletCardSticker> background_nft_address:string = TonWalletCard;
@@ -2421,12 +2478,12 @@ tonWalletTransactionStateFailed = TonWalletTransactionState;
 //@class TonWalletTransactionType @description Describes type of transaction with a TON wallet
 
 //@description The transaction is a deposit from an on-ramp provider
-//@amount The amount of received cryptocurrency, in the smallest units of the cryptocurrency
+//@amount The received amount, in the smallest units of TON Grams
 //@provider_name Name of the on-ramp provider
 tonWalletTransactionTypeOnRampDeposit amount:int64 provider_name:string = TonWalletTransactionType;
 
 //@description A transfer of TON Grams to or from the wallet
-//@amount The amount of received cryptocurrency, in the smallest units of the cryptocurrency; negative for outgoing transactions
+//@amount The received amount, in the smallest units of TON Grams; negative for outgoing transactions
 //@is_gasless True, if the fee was paid by Telegram
 //@comment Comment added to the transaction
 //@is_comment_encrypted True, if the comment is encrypted and must be decrypted using the user's private key
@@ -2445,6 +2502,67 @@ tonWalletTransactionTypeNftTransfer nft:tonNft is_outgoing:Bool comment:string i
 //@is_saved True, if the gift was displayed on the current user's profile page before or after the transfer
 tonWalletTransactionTypeTelegramGiftTransfer nft:tonNft is_outgoing:Bool is_saved:Bool = TonWalletTransactionType;
 
+//@description A Telegram gift was bought on the TON blockchain
+//@nft The bought NFT; may be null if unknown
+//@amount The amount paid for the gift, in the smallest units of TON Grams; negative for outgoing transactions
+tonWalletTransactionTypeTelegramGiftPurchase nft:tonNft amount:int64 = TonWalletTransactionType;
+
+//@description A Telegram gift was put up for sale on the TON blockchain or its price was changed
+//@nft The NFT put up for sale; may be null if unknown
+//@old_price The previous price of the gift, in the smallest units of the cryptocurrency; 0 if the gift wasn't on sale before
+//@price The new price of the gift, in the smallest units of the cryptocurrency
+//@amount The cost of the action including refunds, in the smallest units of TON Grams; negative for outgoing transactions
+tonWalletTransactionTypeTelegramGiftListing nft:tonNft old_price:int64 price:int64 amount:int64 = TonWalletTransactionType;
+
+//@description A Telegram gift was removed from sale on the TON blockchain
+//@nft The NFT removed from sale; may be null if unknown
+//@amount The cost of the action including refunds, in the smallest units of TON Grams; negative for outgoing transactions
+tonWalletTransactionTypeTelegramGiftDelisting nft:tonNft amount:int64 = TonWalletTransactionType;
+
+//@description An offer to buy a Telegram gift was created on the TON blockchain and the funds were placed in escrow
+//@nft The NFT for which the offer was created; may be null if unknown
+//@offer_address Address of the offer in the TON blockchain; the same for all transactions related to the offer
+//@counterparty_address Address of the seller in the TON blockchain; may be empty if unknown
+//@price The offered price for the NFT without the service fee and blockchain fees, in the smallest units of TON Grams
+//@amount The total amount placed in escrow, including the price, the service fee, and the rent and execution fees, in the smallest units of TON Grams
+//@service_fee_amount The service fee for the offer, in the smallest units of TON Grams; included in amount
+//@expiration_date Point in time (Unix timestamp) when the offer expires; 0 if unknown
+tonWalletTransactionTypeTelegramGiftOfferCreation nft:tonNft offer_address:string counterparty_address:string price:int64 amount:int64 service_fee_amount:int64 expiration_date:int32 = TonWalletTransactionType;
+
+//@description An offer to buy a Telegram gift was accepted on the TON blockchain. The buyer received the NFT and the seller received the price
+//@nft The NFT for which the offer was created; may be null if unknown
+//@is_buyer True, if the current user is the buyer of the NFT; otherwise, the current user is the seller of the NFT
+//@offer_address Address of the offer in the TON blockchain; the same for all transactions related to the offer
+//@counterparty_address Address of the other party in the TON blockchain: the seller for the buyer and the buyer for the seller
+//@price The price of the NFT without the service fee and blockchain fees, in the smallest units of TON Grams
+//@service_fee_amount The service fee for the offer, in the smallest units of TON Grams
+tonWalletTransactionTypeTelegramGiftOfferAcceptance nft:tonNft is_buyer:Bool offer_address:string counterparty_address:string price:int64 service_fee_amount:int64 = TonWalletTransactionType;
+
+//@description An offer to buy a Telegram gift was canceled by the buyer on the TON blockchain
+//@nft The NFT for which the offer was created; may be null if unknown
+//@offer_address Address of the offer in the TON blockchain; the same for all transactions related to the offer
+//@counterparty_address Address of the seller in the TON blockchain; may be empty if unknown
+//@price The offered price for the NFT without the service fee and blockchain fees, in the smallest units of TON Grams; 0 if unknown
+//@refund_amount The amount returned to the buyer, in the smallest units of TON Grams
+//@fine_amount The fine for the cancellation of the offer, in the smallest units of TON Grams; -1 if unknown
+tonWalletTransactionTypeTelegramGiftOfferCancellation nft:tonNft offer_address:string counterparty_address:string price:int64 refund_amount:int64 fine_amount:int64 = TonWalletTransactionType;
+
+//@description An offer to buy a Telegram gift was declined by the owner of the NFT or canceled by Telegram on the TON blockchain
+//@nft The NFT for which the offer was created; may be null if unknown
+//@offer_address Address of the offer in the TON blockchain; the same for all transactions related to the offer
+//@counterparty_address Address of the seller in the TON blockchain; may be empty if unknown
+//@price The offered price for the NFT without the service fee and blockchain fees, in the smallest units of TON Grams; 0 if unknown
+//@refund_amount The amount returned to the buyer, in the smallest units of TON Grams
+tonWalletTransactionTypeTelegramGiftOfferDecline nft:tonNft offer_address:string counterparty_address:string price:int64 refund_amount:int64 = TonWalletTransactionType;
+
+//@description An offer to buy a Telegram gift has expired on the TON blockchain
+//@nft The NFT for which the offer was created; may be null if unknown
+//@offer_address Address of the offer in the TON blockchain; the same for all transactions related to the offer
+//@counterparty_address Address of the seller in the TON blockchain; may be empty if unknown
+//@price The offered price for the NFT without the service fee and blockchain fees, in the smallest units of TON Grams; 0 if unknown
+//@refund_amount The amount returned to the buyer, in the smallest units of TON Grams
+tonWalletTransactionTypeTelegramGiftOfferExpiration nft:tonNft offer_address:string counterparty_address:string price:int64 refund_amount:int64 = TonWalletTransactionType;
+
 //@description Change of the wallet key
 tonWalletTransactionTypeKeyChange = TonWalletTransactionType;
 
@@ -2455,13 +2573,13 @@ tonWalletTransactionTypeKeyChange = TonWalletTransactionType;
 //@peer_user_id Identifier of the other user who participated in the transaction; 0 if unknown
 //@peer_domain Identifier of the domain assigned to the peer address; may be empty if none
 //@date Point in time (Unix timestamp) when the transaction was completed
-//@fee_amount The fee amount paid for the transaction in TON Grams, in the smallest units of the cryptocurrency
+//@fee_amount The fee amount paid for the transaction, in the smallest units of TON Grams
 //@state State of the transaction
 //@type Type of the transaction
 tonWalletTransaction id:string peer_address:string peer_user_id:int53 peer_domain:string date:int32 fee_amount:int64 state:TonWalletTransactionState type:TonWalletTransactionType = TonWalletTransaction;
 
 //@description Represents a list of TON Gram transactions
-//@gram_amount The total amount of owned TON Grams, in the smallest units of the cryptocurrency
+//@gram_amount The total owned amount, in the smallest units of TON Grams
 //@transactions List of transactions
 //@next_offset The offset for the next request. If empty, then there are no more results
 tonWalletTransactions gram_amount:int64 transactions:vector<tonWalletTransaction> next_offset:string = TonWalletTransactions;
@@ -2570,7 +2688,7 @@ tonConnectChallenge challenge:bytes event_id:int64 = TonConnectChallenge;
 tonConnectSessionEventId event_id:int64 = TonConnectSessionEventId;
 
 
-//@description Represents result of cryptocurrency transfer from the current user's TON wallet
+//@description Represents result of a transfer of TON Grams from the current user's TON wallet
 //@is_gasless True, if the transfer is gasless
 //@msg_hash Unique identifier of the sent message; use getTonWalletTransactionByMsgHash to poll information about the transaction
 //@transaction The completed transaction; may be null if the transaction is still pending
@@ -6145,7 +6263,7 @@ messageGiftedStars gifter_user_id:int53 receiver_user_id:int53 currency:string a
 //@description TON Grams were gifted to a user
 //@gifter_user_id The identifier of a user who gifted Grams; 0 if the gift was anonymous or is outgoing
 //@receiver_user_id The identifier of a user who received Grams; 0 if the gift is incoming
-//@gram_amount The received Gram amount, in the smallest units of the cryptocurrency
+//@gram_amount The received amount, in the smallest units of TON Grams
 //@transaction_id Identifier of the transaction for Gram credit; for receiver only
 //@sticker A sticker to be shown in the message; may be null if unknown
 messageGiftedGrams gifter_user_id:int53 receiver_user_id:int53 gram_amount:int53 transaction_id:string sticker:sticker = MessageContent;
@@ -6163,7 +6281,7 @@ messageGiveawayPrizeStars star_count:int53 transaction_id:string boosted_chat_id
 //@sender_user_id Sender of the transfer; 0 if unknown
 //@transaction_id Unique identifier of the transaction; may be empty if the transfer isn't sent yet. Use getTonWalletTransaction to get additional information about the transaction
 //@peer_address Address in the TON blockchain of the transaction peer
-//@amount The amount of received cryptocurrency, in the smallest units of the cryptocurrency; negative for outgoing transactions
+//@amount The received amount, in the smallest units of TON Grams; negative for outgoing transactions
 //@comment Comment added to the transaction
 //@is_comment_encrypted True, if the comment is encrypted and must be decrypted using the receiver's or sender's private key
 messageTonWalletTransfer sender_user_id:int53 transaction_id:string peer_address:string amount:int64 comment:string is_comment_encrypted:Bool = MessageContent;
@@ -6240,6 +6358,16 @@ messageUpgradedGiftPurchaseOffer gift:upgradedGift state:GiftPurchaseOfferState 
 //@was_expired True, if the offer has expired; otherwise, the offer was explicitly rejected
 messageUpgradedGiftPurchaseOfferRejected gift:upgradedGift price:GiftResalePrice offer_message_id:int53 was_expired:Bool = MessageContent;
 
+//@description An on-chain offer to purchase an upgraded gift was sent or received
+//@gift The gift
+//@is_buyer True, if the offer was sent by the current user; otherwise, the offer was received by the current user as the owner of the gift
+//@state State of the offer
+//@offer_address Address of the TON smart contract of the offer; can be used to match TON wallet transactions related to the offer
+//@gram_amount The price offered for the gift, in the smallest units of TON Grams; the owner of the gift receives the full price if the offer is accepted
+//@fee_basis_points The fee paid by the buyer in addition to the price, in basis points; 1 basis point is 0.01%
+//@expiration_date Point in time (Unix timestamp) when the offer will expire or has expired
+messageUpgradedGiftOnchainPurchaseOffer gift:upgradedGift is_buyer:Bool state:GiftOnchainPurchaseOfferState offer_address:string gram_amount:int64 fee_basis_points:int32 expiration_date:int32 = MessageContent;
+
 //@description Paid messages were refunded @message_count The number of refunded messages @star_count The number of refunded Telegram Stars
 messagePaidMessagesRefunded message_count:int32 star_count:int53 = MessageContent;
 
@@ -6286,7 +6414,7 @@ messageSuggestedPostDeclined suggested_post_message_id:int53 comment:string = Me
 //@description A suggested post was published for getOption("suggested_post_lifetime_min") seconds and payment for the post was received
 //@suggested_post_message_id Identifier of the message with the suggested post; may be 0 or an identifier of a deleted message
 //@star_amount The amount of received Telegram Stars
-//@gram_amount The amount of received TON Grams; in the smallest units of the cryptocurrency
+//@gram_amount The received amount; in the smallest units of TON Grams
 messageSuggestedPostPaid suggested_post_message_id:int53 star_amount:starAmount gram_amount:int53 = MessageContent;
 
 //@description A suggested post was refunded
@@ -8452,7 +8580,7 @@ callbackQueryAnswer text:string show_alert:Bool url:string = CallbackQueryAnswer
 
 //@description Describes a TON wallet of the user, who is used in a widget query
 //@address Address of the wallet
-//@gram_amount Balance of the wallet, in the smallest units of the cryptocurrency
+//@gram_amount Balance of the wallet, in the smallest units of TON Grams
 //@public_key Public key of the wallet; may be empty if unknown
 //@state_init Serialized StateInit of the wallet contract; must be empty if and only if public_key is empty
 widgetQueryWallet address:string gram_amount:int64 public_key:bytes state_init:bytes = WidgetQueryWallet;
@@ -10447,7 +10575,7 @@ internalLinkTypeTonConnect version:int32 dapp_client_id:string connect_request:t
 
 //@description The link is a link for sending Grams from the user's TON wallet
 //@receiver Chosen receiver of the transfer; may be null if none
-//@gram_amount The pre-filled amount of TON Grams to send; in the smallest units of the cryptocurrency
+//@gram_amount The pre-filled amount to send; in the smallest units of TON Grams
 internalLinkTypeTonWalletTransfer receiver:TonWalletTransferReceiver gram_amount:int64 = InternalLinkType;
 
 //@description The link is an unknown tg: link. Call getDeepLinkInfo to process the link @link Link to be passed to getDeepLinkInfo
@@ -11199,7 +11327,7 @@ chatRevenueTransactionTypeFragmentRefund refund_date:int32 = ChatRevenueTransact
 chatRevenueTransaction cryptocurrency:string cryptocurrency_amount:int64 type:ChatRevenueTransactionType = ChatRevenueTransaction;
 
 //@description Contains a list of chat revenue transactions
-//@gram_amount The amount of owned TON Grams; in the smallest units of the cryptocurrency
+//@gram_amount The owned amount; in the smallest units of TON Grams
 //@transactions List of transactions
 //@next_offset The offset for the next request. If empty, then there are no more results
 chatRevenueTransactions gram_amount:int53 transactions:vector<chatRevenueTransaction> next_offset:string = ChatRevenueTransactions;
@@ -11220,9 +11348,9 @@ starRevenueStatus total_amount:starAmount current_amount:starAmount available_am
 starRevenueStatistics revenue_by_day_graph:StatisticalGraph status:starRevenueStatus usd_rate:double = StarRevenueStatistics;
 
 //@description Contains information about TON Grams earned by the current user
-//@total_amount Total Gram amount earned; in the smallest units of the cryptocurrency
-//@balance_amount The Gram amount that isn't withdrawn yet; in the smallest units of the cryptocurrency
-//@available_amount The Gram amount that is available for withdrawal; in the smallest units of the cryptocurrency
+//@total_amount Total amount earned; in the smallest units of TON Grams
+//@balance_amount The amount that isn't withdrawn yet; in the smallest units of TON Grams
+//@available_amount The amount that is available for withdrawal; in the smallest units of TON Grams
 //@withdrawal_enabled True, if Grams can be withdrawn
 gramRevenueStatus total_amount:int64 balance_amount:int64 available_amount:int64 withdrawal_enabled:Bool = GramRevenueStatus;
 
@@ -11983,7 +12111,7 @@ updateActiveLiveLocationMessages messages:vector<message> = Update;
 //@description The number of Telegram Stars owned by the current user has changed @star_amount The new amount of owned Telegram Stars
 updateOwnedStarCount star_amount:starAmount = Update;
 
-//@description The number of TON Grams owned by the current user has changed @gram_amount The new amount of owned Grams; in the smallest units of the cryptocurrency
+//@description The number of TON Grams owned by the current user has changed @gram_amount The new owned amount; in the smallest units of TON Grams
 updateOwnedGramCount gram_amount:int53 = Update;
 
 //@description The state of the TON wallet of the current user has changed @state The new state of the wallet
@@ -16798,6 +16926,28 @@ sendGiftPurchaseOffer owner_id:MessageSender gift_name:string price:GiftResalePr
 //@accept Pass true to accept the request; pass false to reject it
 processGiftPurchaseOffer message_id:int53 accept:Bool = Ok;
 
+//@description Sends an on-chain offer to purchase an upgraded gift for TON Grams; can be used only if getOption("can_use_ton_wallet").
+//-Returns the transaction that must be sent from the TON wallet of the current user to create the offer. The offer is created only after the transaction is executed in the TON blockchain
+//@gift_name Name of the upgraded gift
+//@gram_amount The price offered for the gift, in the smallest units of TON Grams; must be at least upgradedGift.min_onchain_purchase_offer_gram_amount
+//@duration Duration of the offer, in seconds; must be one of 21600, 43200, 86400, 129600, 172800, or 259200
+sendGiftOnchainPurchaseOffer gift_name:string gram_amount:int64 duration:int32 = GiftOnchainPurchaseOfferTransaction;
+
+//@description Cancels an on-chain gift purchase offer sent by the current user. A fine may be charged if the offer is canceled before it expires.
+//-Returns the transaction that must be sent from the TON wallet of the current user to cancel the offer. The offer is canceled only after the transaction is executed in the TON blockchain
+//@message_id Identifier of the message messageUpgradedGiftOnchainPurchaseOffer with the offer in the chat 777000
+cancelGiftOnchainPurchaseOffer message_id:int53 = GiftOnchainPurchaseOfferTransaction;
+
+//@description Accepts an on-chain gift purchase offer received by the current user. The gift must not be listed for sale. Other offers for the gift will be canceled after the gift is sold.
+//-Returns the transaction that must be sent from the TON wallet of the current user to accept the offer. The offer is accepted only after the transaction is executed in the TON blockchain
+//-and the gift is transferred to the buyer
+//@message_id Identifier of the message messageUpgradedGiftOnchainPurchaseOffer with the offer in the chat 777000
+acceptGiftOnchainPurchaseOffer message_id:int53 = GiftOnchainPurchaseOfferTransaction;
+
+//@description Declines an on-chain gift purchase offer received by the current user. The offer is declined and the buyer is refunded only after the offer is canceled in the TON blockchain
+//@message_id Identifier of the message messageUpgradedGiftOnchainPurchaseOffer with the offer in the chat 777000
+declineGiftOnchainPurchaseOffer message_id:int53 = Ok;
+
 //@description Returns gifts received by the given user or chat
 //@business_connection_id Unique identifier of business connection on behalf of which to send the request; for bots only
 //@owner_id Identifier of the gift receiver
@@ -17205,15 +17355,15 @@ disableTonWalletBackup password:string = Ok;
 //@proof Proof of the TON wallet ownership; use getTonWalletOwnershipProofChallenge to get a challenge for the proof
 disableTonWalletBackupWithProof proof:tonWalletOwnershipProof = Ok;
 
-//@description Sends a cryptocurrency from the user's TON wallet; can be used only if getOption("can_use_ton_wallet")
+//@description Sends TON Grams from the user's TON wallet; can be used only if getOption("can_use_ton_wallet")
 //@user_id Identifier of the user who will receive the transfer; pass 0 if unknown
 //@address Address in the TON blockchain of the transaction peer
-//@amount The amount of the sent cryptocurrency, in the smallest units of the cryptocurrency
+//@amount The sent amount, in the smallest units of TON Grams
 //@comment Comment added to the transaction
 //@is_comment_encrypted Pass true if the comment is encrypted and must be decrypted using the receiver's or sender's private key
 //@sending_id Non-persistent identifier, which will be returned back in messageSendingStatePending object and can be used to match sent messages and corresponding updateNewMessage updates
-//@regular_transfer_data Serialized data for regular cryptocurrency transfer request. The minimum allowed transfer amount is getOption("ton_wallet_transfer_amount_min")
-//@gasless_transfer_data Serialized data for gasless cryptocurrency transfer request; pass an empty string to force a regular request.
+//@regular_transfer_data Serialized data for a regular transfer request. The minimum allowed transfer amount is getOption("ton_wallet_transfer_amount_min")
+//@gasless_transfer_data Serialized data for a gasless transfer request; pass an empty string to force a regular request.
 //-The minimum allowed transfer amount for a gasless transfer is getOption("ton_wallet_gasless_transfer_amount_min")
 sendTonWalletTransfer user_id:int53 address:string amount:int64 comment:string is_comment_encrypted:Bool sending_id:int32 regular_transfer_data:bytes gasless_transfer_data:bytes = TonWalletTransferResult;
 
@@ -17373,6 +17523,11 @@ getGramRevenueStatistics is_dark:Bool = GramRevenueStatistics;
 //-and can withdraw up to 100000 Grams in one transaction
 //@password The 2-step verification password of the current user
 getGramWithdrawalUrl password:string = HttpUrl;
+
+//@description Withdraws all available TON Grams of the current user directly to the TON wallet of the current user, which is created automatically if the user has no wallet yet.
+//-The user must have a valid temporary password; see createTemporaryPassword. If the wallet is being created, then the request fails with the error "WALLET_CREATING" and must be repeated later.
+//-The withdrawal is completed only after the transaction is confirmed in the TON blockchain
+withdrawGrams = Ok;
 
 
 //@description Returns detailed statistics about a chat. Currently, this method can be used only for supergroups and channels. Can be used only if supergroupFullInfo.can_get_statistics == true
