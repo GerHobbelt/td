@@ -130,6 +130,18 @@ class StarGiftManager final : public Actor {
   get_gift_onchain_purchase_offer_transaction_object(
       telegram_api::object_ptr<telegram_api::payments_starGiftOnchainOfferTx> &&transaction);
 
+  void buy_gift_onchain(const string &gift_name, int64 gram_amount,
+                        Promise<td_api::object_ptr<td_api::GiftOnchainSaleTransaction>> &&promise);
+
+  static td_api::object_ptr<td_api::GiftOnchainSaleTransaction> get_gift_onchain_sale_transaction_object(
+      telegram_api::object_ptr<telegram_api::payments_StarGiftOnchainSalePayload> &&payload_ptr);
+
+  void sell_gift_onchain(const string &gift_name, int64 gram_amount,
+                         Promise<td_api::object_ptr<td_api::GiftOnchainSaleTransaction>> &&promise);
+
+  void cancel_gift_onchain_sale(const string &gift_name,
+                                Promise<td_api::object_ptr<td_api::GiftOnchainSaleTransaction>> &&promise);
+
   void get_saved_star_gifts(BusinessConnectionId business_connection_id, DialogId dialog_id,
                             StarGiftCollectionId collection_id, bool exclude_unsaved, bool exclude_saved,
                             bool exclude_unlimited, bool exclude_upgradable, bool exclude_non_upgradable,
@@ -159,7 +171,7 @@ class StarGiftManager final : public Actor {
   void set_star_gift_price(StarGiftId star_gift_id, StarGiftResalePrice price, Promise<Unit> &&promise);
 
   void get_resale_star_gifts(int64 gift_id, const td_api::object_ptr<td_api::GiftForResaleOrder> &order, bool for_craft,
-                             bool for_stars,
+                             bool for_stars, bool for_ton, bool for_onchain,
                              const vector<td_api::object_ptr<td_api::UpgradedGiftAttributeId>> &attributes,
                              const string &offset, int32 limit,
                              Promise<td_api::object_ptr<td_api::giftsForResale>> &&promise);

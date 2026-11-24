@@ -8203,6 +8203,13 @@ void Requests::on_request(uint64 id, td_api::sendTonWalletTransfer &request) {
       request.amount_, request.comment_, request.is_comment_encrypted_, request.sending_id_, std::move(promise));
 }
 
+void Requests::on_request(uint64 id, const td_api::sendTonWalletTransaction &request) {
+  CHECK_IS_USER();
+  CREATE_REQUEST_PROMISE();
+  td_->ton_wallet_manager_->send_ton_wallet_transaction(request.regular_transaction_data_,
+                                                        request.gasless_transaction_data_, std::move(promise));
+}
+
 void Requests::on_request(uint64 id, td_api::deleteTonWallet &request) {
   CHECK_IS_USER();
   CLEAN_INPUT_STRING(request.password_);
@@ -9187,6 +9194,27 @@ void Requests::on_request(uint64 id, const td_api::declineGiftOnchainPurchaseOff
   td_->star_gift_manager_->decline_gift_onchain_offer(MessageId(request.message_id_), std::move(promise));
 }
 
+void Requests::on_request(uint64 id, td_api::getGiftOnchainPurchaseTransaction &request) {
+  CHECK_IS_USER();
+  CLEAN_INPUT_STRING(request.gift_name_);
+  CREATE_REQUEST_PROMISE();
+  td_->star_gift_manager_->buy_gift_onchain(request.gift_name_, request.gram_amount_, std::move(promise));
+}
+
+void Requests::on_request(uint64 id, td_api::getGiftOnchainListingTransaction &request) {
+  CHECK_IS_USER();
+  CLEAN_INPUT_STRING(request.gift_name_);
+  CREATE_REQUEST_PROMISE();
+  td_->star_gift_manager_->sell_gift_onchain(request.gift_name_, request.gram_amount_, std::move(promise));
+}
+
+void Requests::on_request(uint64 id, td_api::getGiftOnchainDelistingTransaction &request) {
+  CHECK_IS_USER();
+  CLEAN_INPUT_STRING(request.gift_name_);
+  CREATE_REQUEST_PROMISE();
+  td_->star_gift_manager_->cancel_gift_onchain_sale(request.gift_name_, std::move(promise));
+}
+
 void Requests::on_request(uint64 id, td_api::getReceivedGifts &request) {
   CLEAN_INPUT_STRING(request.offset_);
   CREATE_REQUEST_PROMISE();
@@ -9275,9 +9303,9 @@ void Requests::on_request(uint64 id, td_api::searchGiftsForResale &request) {
   CHECK_IS_USER();
   CLEAN_INPUT_STRING(request.offset_);
   CREATE_REQUEST_PROMISE();
-  td_->star_gift_manager_->get_resale_star_gifts(request.gift_id_, request.order_, request.for_crafting_,
-                                                 request.for_stars_, request.attributes_, request.offset_,
-                                                 request.limit_, std::move(promise));
+  td_->star_gift_manager_->get_resale_star_gifts(
+      request.gift_id_, request.order_, request.for_crafting_, request.for_stars_, request.for_grams_,
+      request.for_onchain_, request.attributes_, request.offset_, request.limit_, std::move(promise));
 }
 
 void Requests::on_request(uint64 id, const td_api::getGiftCollections &request) {

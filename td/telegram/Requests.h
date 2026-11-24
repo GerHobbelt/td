@@ -1774,6 +1774,8 @@ class Requests {
 
   void on_request(uint64 id, td_api::sendTonWalletTransfer &request);
 
+  void on_request(uint64 id, const td_api::sendTonWalletTransaction &request);
+
   void on_request(uint64 id, td_api::deleteTonWallet &request);
 
   void on_request(uint64 id, td_api::replaceTonWallet &request);
@@ -2021,6 +2023,12 @@ class Requests {
   void on_request(uint64 id, const td_api::acceptGiftOnchainPurchaseOffer &request);
 
   void on_request(uint64 id, const td_api::declineGiftOnchainPurchaseOffer &request);
+
+  void on_request(uint64 id, td_api::getGiftOnchainPurchaseTransaction &request);
+
+  void on_request(uint64 id, td_api::getGiftOnchainListingTransaction &request);
+
+  void on_request(uint64 id, td_api::getGiftOnchainDelistingTransaction &request);
 
   void on_request(uint64 id, td_api::getReceivedGifts &request);
 

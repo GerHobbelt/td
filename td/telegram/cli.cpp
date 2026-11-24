@@ -3567,6 +3567,20 @@ class CliClient final : public Actor {
       MessageId message_id;
       get_args(args, message_id);
       send_request(td_api::make_object<td_api::declineGiftOnchainPurchaseOffer>(message_id));
+    } else if (op == "ggopt") {
+      string gift_name;
+      int64 gram_amount;
+      get_args(args, gift_name, gram_amount);
+      send_request(td_api::make_object<td_api::getGiftOnchainPurchaseTransaction>(gift_name, gram_amount));
+    } else if (op == "ggolt") {
+      string gift_name;
+      int64 gram_amount;
+      get_args(args, gift_name, gram_amount);
+      send_request(td_api::make_object<td_api::getGiftOnchainListingTransaction>(gift_name, gram_amount));
+    } else if (op == "ggodt") {
+      string gift_name;
+      get_args(args, gift_name);
+      send_request(td_api::make_object<td_api::getGiftOnchainDelistingTransaction>(gift_name));
     } else if (op == "grgs" || op == "grgsp") {
       string owner_id;
       int32 limit;
@@ -3637,7 +3651,9 @@ class CliClient final : public Actor {
       string limit;
       string offset;
       bool for_stars;
-      get_args(args, gift_id, limit, offset, for_stars);
+      bool for_grams;
+      bool for_onchain;
+      get_args(args, gift_id, limit, offset, for_stars, for_grams, for_onchain);
       td_api::object_ptr<td_api::GiftForResaleOrder> order;
       if (op == "sgfrd") {
         order = td_api::make_object<td_api::giftForResaleOrderPriceChangeDate>();
@@ -3646,9 +3662,9 @@ class CliClient final : public Actor {
       } else {
         order = td_api::make_object<td_api::giftForResaleOrderPrice>();
       }
-      send_request(td_api::make_object<td_api::searchGiftsForResale>(gift_id, std::move(order), op == "spfrc",
-                                                                     for_stars, get_upgraded_gift_attribute_ids(),
-                                                                     offset, as_limit(limit)));
+      send_request(td_api::make_object<td_api::searchGiftsForResale>(
+          gift_id, std::move(order), op == "spfrc", for_stars, for_grams, for_onchain,
+          get_upgraded_gift_attribute_ids(), offset, as_limit(limit)));
     } else if (op == "ggic") {
       string owner_id;
       get_args(args, owner_id);
@@ -9105,6 +9121,12 @@ class CliClient final : public Actor {
       send_request(td_api::make_object<td_api::sendTonWalletTransfer>(
           peer_user_id, peer_address, amount, comment, is_comment_encrypted, sending_id,
           hex_decode(regular_transfer_data).move_as_ok(), hex_decode(gasless_transfer_data).move_as_ok()));
+    } else if (op == "stwtx") {
+      string regular_transaction_data;
+      string gasless_transaction_data;
+      get_args(args, regular_transaction_data, gasless_transaction_data);
+      send_request(td_api::make_object<td_api::sendTonWalletTransaction>(
+          hex_decode(regular_transaction_data).move_as_ok(), hex_decode(gasless_transaction_data).move_as_ok()));
     } else if (op == "deleteTonWallet") {
       string password;
       get_args(args, password);

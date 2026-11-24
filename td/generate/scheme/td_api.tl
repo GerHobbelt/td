@@ -1535,8 +1535,13 @@ giftPurchaseLimits total_count:int32 remaining_count:int32 = GiftPurchaseLimits;
 //@description Describes parameters of a unique gift available for resale
 //@star_count Resale price of the gift in Telegram Stars
 //@gram_cent_count Resale price of the gift in 1/100 of TON Gram
+//@gram_amount Exact resale price of the gift, in the smallest units of TON Grams; must be passed to getGiftOnchainPurchaseTransaction for gifts sold on-chain
 //@gram_only True, if the gift can be bought only using Grams
-giftResaleParameters star_count:int53 gram_cent_count:int53 gram_only:Bool = GiftResaleParameters;
+//@is_onchain True, if the gift is sold on-chain on Fragment; such gifts can be bought only using getGiftOnchainPurchaseTransaction
+//@is_fixed_onchain True, if the gift is sold on-chain using a fixed price sale contract; such gifts can be bought only using getGiftOnchainPurchaseTransaction
+//@fee_basis_points The fee for the sale of the gift, in basis points; 1 basis point is 0.01%; 0 if unknown. If is_fixed_onchain is true,
+//-then the fee is paid by the buyer in addition to the price; otherwise, the fee is deducted from the price received by the seller
+giftResaleParameters star_count:int53 gram_cent_count:int53 gram_amount:int64 gram_only:Bool is_onchain:Bool is_fixed_onchain:Bool fee_basis_points:int32 = GiftResaleParameters;
 
 //@description Describes collection of gifts
 //@id Unique identifier of the collection
@@ -1719,7 +1724,7 @@ upgradedGift id:int64 regular_gift_id:int64 publisher_chat_id:int53 title:string
 upgradedGiftValueInfo currency:string value:int53 is_value_average:Bool initial_sale_date:int32 initial_sale_star_count:int53 initial_sale_price:int53 last_sale_date:int32 last_sale_price:int53 is_last_sale_on_fragment:Bool min_price:int53 average_sale_price:int53 telegram_listed_gift_count:int32 fragment_listed_gift_count:int32 fragment_url:string = UpgradedGiftValueInfo;
 
 //@description Contains information needed to deposit an upgraded gift from the TON wallet of the current user to a Telegram account.
-//-The gift must be transferred by an internal message from the wallet to nft_address with gram_amount attached and with payload as the message body
+//-The gift must be transferred by an internal message from the wallet to nft_address with gram_amount attached and with payload as the message body. Use sendTonWalletTransaction to send the message
 //@nft_address Address in TON blockchain to which the message must be sent
 //@payload Body of the NFT transfer message
 //@gram_amount The amount that must be attached to the message to cover fees, in the smallest units of TON Grams; excess amount will be returned to the wallet
@@ -1739,8 +1744,8 @@ tonSmartContractInitialState code:bytes data:bytes = TonSmartContractInitialStat
 tonWalletMessage destination_address:string gram_amount:int64 send_mode:int32 body:bytes initial_state:tonSmartContractInitialState = TonWalletMessage;
 
 //@description Contains information about a transaction that must be sent from the TON wallet of the current user to send, accept, or cancel an on-chain gift purchase offer.
-//-Use sendTonWalletTransfer with message.destination_address and message.gram_amount as the receiver address and the amount, and with regular_transfer_data and gasless_transfer_data
-//-created from message and gasless_message respectively to send the transaction. Successful sending of the transaction doesn't mean that the operation was completed;
+//-Use sendTonWalletTransaction with regular_transaction_data and gasless_transaction_data created from message and gasless_message respectively
+//-to send the transaction. Successful sending of the transaction doesn't mean that the operation was completed;
 //-the result of the operation must be checked in the corresponding messageUpgradedGiftOnchainPurchaseOffer message in the chat 777000
 //@offer_address Address of the smart contract of the offer in the TON blockchain
 //@expiration_date Point in time (Unix timestamp) when the offer will expire
@@ -1752,6 +1757,23 @@ tonWalletMessage destination_address:string gram_amount:int64 send_mode:int32 bo
 //@fine_amount The expected fine for cancellation of the offer, in the smallest units of TON Grams; 0 if none.
 //-The final fine will be known after the cancellation is executed in the TON blockchain
 giftOnchainPurchaseOfferTransaction offer_address:string expiration_date:int32 message:tonWalletMessage gasless_message:tonWalletMessage rent_budget_amount:int64 execution_allowance_amount:int64 forward_amount:int64 fine_amount:int64 = GiftOnchainPurchaseOfferTransaction;
+
+//@class GiftOnchainSaleTransaction @description Describes a transaction that must be sent from the TON wallet of the current user to buy or sell an upgraded gift on-chain, or to cancel its sale
+
+//@description The transaction for a gift sold on-chain on Fragment. The transaction consists of one message with gram_amount attached and with payload as the message body,
+//-which must be sent to nft_address. Use sendTonWalletTransaction to send the transaction
+//@nft_address Address in the TON blockchain to which the transaction must be sent
+//@payload Body of the transaction message; may be empty
+//@gram_amount The amount that must be sent with the transaction, in the smallest units of TON Grams
+//@is_gasless_transfer_available True, if the transaction can be sent as a gasless transfer
+giftOnchainSaleTransactionFragment nft_address:string payload:bytes gram_amount:int64 is_gasless_transfer_available:Bool = GiftOnchainSaleTransaction;
+
+//@description The transaction for a gift sold on-chain using a fixed price sale contract. All messages must be signed and sent in one transfer in the specified order.
+//-Use sendTonWalletTransaction with regular_transaction_data and gasless_transaction_data created from messages and gasless_messages respectively to send the transaction
+//@sale_address Address of the sale smart contract in the TON blockchain
+//@messages The messages that must be sent for a regular transfer
+//@gasless_messages The messages that must be sent for a gasless transfer instead of messages; empty if gasless transfer isn't available
+giftOnchainSaleTransactionFixedPrice sale_address:string messages:vector<tonWalletMessage> gasless_messages:vector<tonWalletMessage> = GiftOnchainSaleTransaction;
 
 //@description Contains result of gift upgrading
 //@gift The upgraded gift
@@ -16948,6 +16970,30 @@ acceptGiftOnchainPurchaseOffer message_id:int53 = GiftOnchainPurchaseOfferTransa
 //@message_id Identifier of the message messageUpgradedGiftOnchainPurchaseOffer with the offer in the chat 777000
 declineGiftOnchainPurchaseOffer message_id:int53 = Ok;
 
+//@description Returns a transaction that must be sent from the TON wallet of the current user to buy an upgraded gift sold on-chain; can be used only if getOption("can_use_ton_wallet").
+//-The type of the returned transaction depends on the type of the sale. The gift will be received by the TON wallet of the current user after the transaction is executed
+//-in the TON blockchain. Then, the gift will be shown on the user's profile page if it is still in the wallet
+//@gift_name Name of the upgraded gift
+//@gram_amount The price of the gift, in the smallest units of TON Grams; must be equal to giftResaleParameters.gram_amount. The request fails with the error
+//-"STARGIFT_ONCHAIN_PRICE_CHANGED" if the price has changed. The amount that will be paid can be bigger than the price because of the sale fee and blockchain fees
+getGiftOnchainPurchaseTransaction gift_name:string gram_amount:int64 = GiftOnchainSaleTransaction;
+
+//@description Returns a transaction that must be sent from the TON wallet of the current user to put an upgraded gift from the wallet up for sale on-chain,
+//-or to change the price of a gift that is sold using a fixed price sale contract; can be used only if getOption("can_use_ton_wallet"). The type of the sale is chosen by the server.
+//-The gift is put up for sale only after the transaction is executed in the TON blockchain and the sale smart contract confirms that it has received the gift.
+//-The price of the gift will be received by the TON wallet of the current user when the gift is sold. To change the price of a gift that is sold on Fragment,
+//-the current sale must be canceled first using getGiftOnchainDelistingTransaction
+//@gift_name Name of the upgraded gift
+//@gram_amount The price of the gift, in the smallest units of TON Grams. The price in 1/100 of Gram must be in the range
+//-getOption("gift_resale_gram_cent_count_min")-getOption("gift_resale_gram_cent_count_max")
+getGiftOnchainListingTransaction gift_name:string gram_amount:int64 = GiftOnchainSaleTransaction;
+
+//@description Returns a transaction that must be sent from the TON wallet of the current user to cancel on-chain sale of an upgraded gift;
+//-can be used only if getOption("can_use_ton_wallet"). The sale is canceled only after the transaction is executed in the TON blockchain.
+//-Then, the gift will be in the TON wallet of the current user
+//@gift_name Name of the upgraded gift
+getGiftOnchainDelistingTransaction gift_name:string = GiftOnchainSaleTransaction;
+
 //@description Returns gifts received by the given user or chat
 //@business_connection_id Unique identifier of business connection on behalf of which to send the request; for bots only
 //@owner_id Identifier of the gift receiver
@@ -16992,7 +17038,7 @@ getUpgradedGiftWithdrawalUrl received_gift_id:string = HttpUrl;
 //@keep_on_profile Pass true to keep the gift displayed on the user's or the chat's profile page after withdrawal
 withdrawUpgradedGift received_gift_id:string keep_on_profile:Bool = Ok;
 
-//@description Returns information needed to deposit an upgraded gift from the TON wallet of the current user to a Telegram account. Use sendTonWalletTransfer to complete transfer of the gift.
+//@description Returns information needed to deposit an upgraded gift from the TON wallet of the current user to a Telegram account. Use sendTonWalletTransaction to complete transfer of the gift.
 //-The gift will be received by the new owner with a message about the gift after the transfer is confirmed in the blockchain
 //@owner_id Identifier of the user or the channel chat that will receive the gift
 //@name Unique name of the upgraded gift
@@ -17018,12 +17064,15 @@ setGiftResalePrice received_gift_id:string price:GiftResalePrice = Ok;
 //@gift_id Identifier of the regular gift that was upgraded to a unique gift
 //@order Order in which the results will be sorted
 //@for_crafting Pass true to get only gifts suitable for crafting
-//@for_stars Pass true to get only gifts that can be bought using Telegram Stars
+//@for_stars Pass true to get gifts that can be bought using Telegram Stars.
+//-If none of for_stars, for_grams, and for_onchain is true, then gifts that can be bought using Telegram Stars or TON Grams are returned, except gifts sold on-chain
+//@for_grams Pass true to get gifts that can be bought using TON Grams
+//@for_onchain Pass true to get gifts sold on-chain; can be true only if getOption("can_buy_onchain_gifts") is true. Must be false if for_crafting is true
 //@attributes Attributes used to filter received gifts. If multiple attributes of the same type are specified, then all of them are allowed.
 //-If none attributes of specific type are specified, then all values for this attribute type are allowed
 //@offset Offset of the first entry to return as received from the previous request with the same order and attributes; use empty string to get the first chunk of results
 //@limit The maximum number of gifts to return
-searchGiftsForResale gift_id:int64 order:GiftForResaleOrder for_crafting:Bool for_stars:Bool attributes:vector<UpgradedGiftAttributeId> offset:string limit:int32 = GiftsForResale;
+searchGiftsForResale gift_id:int64 order:GiftForResaleOrder for_crafting:Bool for_stars:Bool for_grams:Bool for_onchain:Bool attributes:vector<UpgradedGiftAttributeId> offset:string limit:int32 = GiftsForResale;
 
 
 //@description Returns collections of gifts owned by the given user or chat
@@ -17366,6 +17415,13 @@ disableTonWalletBackupWithProof proof:tonWalletOwnershipProof = Ok;
 //@gasless_transfer_data Serialized data for a gasless transfer request; pass an empty string to force a regular request.
 //-The minimum allowed transfer amount for a gasless transfer is getOption("ton_wallet_gasless_transfer_amount_min")
 sendTonWalletTransfer user_id:int53 address:string amount:int64 comment:string is_comment_encrypted:Bool sending_id:int32 regular_transfer_data:bytes gasless_transfer_data:bytes = TonWalletTransferResult;
+
+//@description Sends a transaction signed by the application from the TON wallet of the current user without adding a message about it to any chat;
+//-can be used only if getOption("can_use_ton_wallet"). Use the method to send transactions described by upgradedGiftDepositInfo, giftOnchainPurchaseOfferTransaction,
+//-and GiftOnchainSaleTransaction objects
+//@regular_transaction_data Serialized signed data for a regular transaction
+//@gasless_transaction_data Serialized signed data for a gasless transaction; pass an empty string to force a regular transaction
+sendTonWalletTransaction regular_transaction_data:bytes gasless_transaction_data:bytes = TonWalletTransferResult;
 
 //@description Deletes the current TON wallet of the user and creates a new one; can be used only if getOption("can_use_ton_wallet")
 //@password Password of the current user; pass an empty string unless receive an error with a message "PASSWORD_MISSING" for a passwordless request
