@@ -2986,6 +2986,12 @@ void Requests::on_request(uint64 id, const td_api::getSpeechRecognitionLanguages
   td_->transcription_manager_->get_speech_recognition_languages(DialogId(request.chat_id_), std::move(promise));
 }
 
+void Requests::on_request(uint64 id, const td_api::getSpeechRecognitionModels &request) {
+  CHECK_IS_USER();
+  CREATE_REQUEST_PROMISE();
+  td_->transcription_manager_->get_speech_recognition_models(request.version_, std::move(promise));
+}
+
 void Requests::on_request(uint64 id, const td_api::getFile &request) {
   auto file_object = td_->file_manager_->get_file_object(FileId(request.file_id_, 0));
   if (file_object->id_ == 0) {
@@ -7192,6 +7198,13 @@ void Requests::on_request(uint64 id, td_api::setManagedBotAccessSettings &reques
                                                   std::move(promise));
 }
 
+void Requests::on_request(uint64 id, const td_api::inviteUsersToBot &request) {
+  CHECK_IS_USER();
+  CREATE_OK_REQUEST_PROMISE();
+  td_->bot_info_manager_->invite_users_to_bot(UserId(request.bot_user_id_), UserId::get_user_ids(request.user_ids_),
+                                              std::move(promise));
+}
+
 void Requests::on_request(uint64 id, td_api::setBotName &request) {
   CLEAN_INPUT_STRING(request.name_);
   CREATE_OK_REQUEST_PROMISE();
@@ -9205,7 +9218,9 @@ void Requests::on_request(uint64 id, td_api::getGiftOnchainPurchaseTransaction &
   CHECK_IS_USER();
   CLEAN_INPUT_STRING(request.gift_name_);
   CREATE_REQUEST_PROMISE();
-  td_->star_gift_manager_->buy_gift_onchain(request.gift_name_, request.gram_amount_, std::move(promise));
+  TRY_RESULT_PROMISE(promise, owner_dialog_id, get_message_sender_dialog_id(td_, request.owner_id_, true, false));
+  td_->star_gift_manager_->buy_gift_onchain(request.gift_name_, owner_dialog_id, request.gram_amount_,
+                                            std::move(promise));
 }
 
 void Requests::on_request(uint64 id, td_api::getGiftOnchainListingTransaction &request) {

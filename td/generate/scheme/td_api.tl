@@ -4326,6 +4326,13 @@ chatActionBarSharePhoneNumber = ChatActionBar;
 //@request_date Point in time (Unix timestamp) when the join request was sent
 chatActionBarJoinRequest title:string is_channel:Bool request_date:int32 = ChatActionBar;
 
+//@description The chat is a private chat with a bot to which the current user was invited by another user. The chat can be reported as spam using the method reportChat
+//-with an empty option_id and message_ids; the user who sent the invitation will be reported. The bot can be blocked using the method setMessageSenderBlockList
+//@can_unarchive If true, the chat was automatically archived and can be moved back to the main chat list using addChatToList simultaneously with setting chat notification settings to default using setChatNotificationSettings
+//@inviter_user_id Identifier of the user who invited the current user to the bot
+//@owner_user_id Identifier of the current owner of the bot; 0 if unknown
+chatActionBarBotInvite can_unarchive:Bool inviter_user_id:int53 owner_user_id:int53 = ChatActionBar;
+
 
 //@class ButtonStyle @description Describes style of a button
 
@@ -4944,9 +4951,9 @@ pageBlockList items:vector<pageBlockListItem> = PageBlock;
 pageBlockBlockQuote blocks:vector<PageBlock> credit:RichText = PageBlock;
 
 //@description An expandable block quote
-//@text Text of the quote
+//@blocks Quote blocks
 //@credit Quote credit; may be null if none
-pageBlockExpandableBlockQuote text:RichText credit:RichText = PageBlock;
+pageBlockExpandableBlockQuote blocks:vector<PageBlock> credit:RichText = PageBlock;
 
 //@description A pull quote
 //@text Quote text
@@ -5107,6 +5114,9 @@ linkPreviewTypeAudio audio:audio = LinkPreviewType;
 //@background_type Type of the background; may be null if unknown
 linkPreviewTypeBackground document:document background_type:BackgroundType = LinkPreviewType;
 
+//@description The link is a link to invite users to private chats with a bot
+linkPreviewTypeBotInvite = LinkPreviewType;
+
 //@description The link is a link to boost a channel chat @photo Photo of the chat; may be null
 linkPreviewTypeChannelBoost photo:chatPhoto = LinkPreviewType;
 
@@ -5192,7 +5202,7 @@ linkPreviewTypePhoto photo:photo = LinkPreviewType;
 //@description The link is a link to a Telegram Premium gift code
 linkPreviewTypePremiumGiftCode = LinkPreviewType;
 
-//@description The link is a link to a dialog for creating a managed bot
+//@description The link is a link to create a managed bot
 linkPreviewTypeRequestManagedBot = LinkPreviewType;
 
 //@description The link is a link to a shareable chat folder
@@ -6187,6 +6197,10 @@ messageGameScore game_message_id:int53 game_id:int64 score:int32 = MessageConten
 //@manager_bot_user_id Identifier of the bot which will manage the new bot
 messageManagedBotCreated bot_user_id:int53 manager_bot_user_id:int53 = MessageContent;
 
+//@description A user was invited to the private chat with a bot by the owner of the bot
+//@inviter_user_id Identifier of the user who sent the invitation
+messageBotInvite inviter_user_id:int53 = MessageContent;
+
 //@description A payment has been sent to a bot or a business account
 //@invoice_chat_id Identifier of the chat, containing the corresponding invoice message
 //@invoice_message_id Identifier of the message with the corresponding invoice; may be 0 or an identifier of a deleted message
@@ -6813,8 +6827,8 @@ inputPageBlockList items:vector<inputPageBlockListItem> = InputPageBlock;
 //@description A block quote @blocks Quote blocks @credit Quote credit; pass null if none
 inputPageBlockBlockQuote blocks:vector<InputPageBlock> credit:RichText = InputPageBlock;
 
-//@description An expandable block quote @text Quote text @credit Quote credit; pass null if none
-inputPageBlockExpandableBlockQuote text:RichText credit:RichText = InputPageBlock;
+//@description An expandable block quote @blocks Quote blocks @credit Quote credit; pass null if none
+inputPageBlockExpandableBlockQuote blocks:vector<InputPageBlock> credit:RichText = InputPageBlock;
 
 //@description A pull quote @text Quote text @credit Quote credit; pass null if none
 inputPageBlockPullQuote text:RichText credit:RichText = InputPageBlock;
@@ -8240,6 +8254,18 @@ speechRecognitionResultError error:error = SpeechRecognitionResult;
 
 //@description Contains a list of probable languages of speech @language_codes IETF language tags of the languages in descending order of their probability; for example, "en-US"
 speechRecognitionLanguages language_codes:vector<string> = SpeechRecognitionLanguages;
+
+//@description Describes a model for on-device speech recognition
+//@document The file with the model
+//@language_codes IETF language tags of the languages supported by the model
+//@version The minimum version of the speech recognition library that supports the model
+speechRecognitionModel document:document language_codes:vector<string> version:int32 = SpeechRecognitionModel;
+
+//@description Contains models for on-device speech recognition
+//@models The list of models for speech recognition
+//@language_detection_model The file with the model for speech language detection; may be null if none
+//@voice_activity_detection_model The file with the model for voice activity detection; may be null if none
+speechRecognitionModels models:vector<speechRecognitionModel> language_detection_model:document voice_activity_detection_model:document = SpeechRecognitionModels;
 
 
 //@description Describes a connection of the bot with a business account
@@ -10360,6 +10386,12 @@ internalLinkTypeBackground background_name:string = InternalLinkType;
 //@administrator_rights Expected administrator rights for the bot
 internalLinkTypeBotAddToChannel bot_username:string administrator_rights:chatAdministratorRights = InternalLinkType;
 
+//@description The link is a link to invite users to private chats with a bot. Call searchPublicChat with the given bot username.
+//-If the chat is found, the chat is a chat with a bot and the bot has can_be_edited == true, then ask the current user to select up to 10 users to invite
+//-and call inviteUsersToBot. Otherwise, show an error message
+//@bot_username Username of the bot
+internalLinkTypeBotInvite bot_username:string = InternalLinkType;
+
 //@description The link is a link to a chat with a Telegram bot. Call searchPublicChat with the given bot username, check that the user is a bot, show START button in the chat with the bot,
 //-and then call sendBotStartMessage with the given start parameter after the button is pressed
 //@bot_username Username of the bot
@@ -10547,7 +10579,7 @@ internalLinkTypePublicChat chat_username:string draft_text:string open_profile:B
 //-"This code can be used to allow someone to log in to your Telegram account. To confirm Telegram login, please go to Settings > Devices > Scan QR and scan the code" needs to be shown
 internalLinkTypeQrCodeAuthentication = InternalLinkType;
 
-//@description The link is a link to a dialog for creating of a managed bot. Call searchPublicChat with the given manager bot username.
+//@description The link is a link to create a managed bot. Call searchPublicChat with the given manager bot username.
 //-If the chat is found, the chat is a chat with a bot and the bot has can_manage_bots == true, then show bot creation confirmation dialog
 //-with the given suggested_bot_username and suggested_bot_name. If user agrees, call createBot with via_link == true to create the bot
 //@manager_bot_username Username of the bot which will manage the new bot
@@ -13511,6 +13543,12 @@ recognizeSpeechInFile audio_file:InputFile recognition_id:int64 = Text;
 
 //@description Returns 1-3 most probable languages of speech in voice notes @chat_id Identifier of the chat; pass 0 if none
 getSpeechRecognitionLanguages chat_id:int53 = SpeechRecognitionLanguages;
+
+//@description Returns the newest models for on-device speech recognition supported by the given version of the speech recognition library,
+//-including models for speech language and voice activity detection. If the request fails or no models are returned, then built-in models or recognizeSpeech
+//-must be used instead. The method is supposed to be called after application update, before the first on-device speech recognition, and from application settings
+//@version Version of the speech recognition library built into the application; must be positive
+getSpeechRecognitionModels version:int32 = SpeechRecognitionModels;
 
 
 //@description Returns the list of message sender identifiers, which can be used to send messages in a chat @chat_id Chat identifier
@@ -16558,6 +16596,13 @@ getManagedBotAccessSettings bot_user_id:int53 = BotAccessSettings;
 //@description Sets access settings of a managed bot; for bots only @bot_user_id Identifier of the managed bot @settings New access settings
 setManagedBotAccessSettings bot_user_id:int53 settings:botAccessSettings = Ok;
 
+//@description Invites users to private chats with a bot owned by the current user. Can be called only if userTypeBot.can_be_edited == true.
+//-Each invited user will receive a message messageBotInvite and the bot will be able to send messages to the user. The request succeeds if at least one user was invited.
+//-May return an error with a message "BOT_INVITE_ALREADY_STARTED" if the user already has an active chat with the bot
+//@bot_user_id Identifier of the bot
+//@user_ids Identifiers of the users to invite; 1-10 different users
+inviteUsersToBot bot_user_id:int53 user_ids:vector<int53> = Ok;
+
 //@description Sets the name of a bot. Can be called only if userTypeBot.can_be_edited == true
 //@bot_user_id Identifier of the target bot
 //@language_code A two-letter ISO 639-1 language code. If empty, the name will be shown to all users for whose languages there is no dedicated name
@@ -16992,12 +17037,14 @@ acceptGiftOnchainPurchaseOffer message_id:int53 = GiftOnchainPurchaseOfferTransa
 declineGiftOnchainPurchaseOffer message_id:int53 = Ok;
 
 //@description Returns a transaction that must be sent from the TON wallet of the current user to buy an upgraded gift for which upgradedGift.uses_onchain_resale is true;
-//-can be used only if getOption("can_use_ton_wallet"). The type of the returned transaction depends on the type of the sale. The gift will be received by the TON wallet
-//-of the current user after the transaction is executed in the TON blockchain. Then, the gift will be shown on the user's profile page if it is still in the wallet
+//-can be used only if getOption("can_use_ton_wallet"). The type of the returned transaction depends on the type of the sale. The gift will be received by the new owner
+//-after the transaction is executed in the TON blockchain. If the gift is bought for the current user, then it will be received by the TON wallet of the current user,
+//-and will be shown on the user's profile page if it is still in the wallet
 //@gift_name Name of the upgraded gift
+//@owner_id Identifier of the user or the channel chat that will receive the gift
 //@gram_amount The price of the gift, in the smallest units of TON Grams; must be equal to giftResaleParameters.gram_amount. The request fails with the error
 //-"STARGIFT_ONCHAIN_PRICE_CHANGED" if the price has changed. The amount that will be paid can be bigger than the price because of the sale fee and blockchain fees
-getGiftOnchainPurchaseTransaction gift_name:string gram_amount:int64 = GiftOnchainSaleTransaction;
+getGiftOnchainPurchaseTransaction gift_name:string owner_id:MessageSender gram_amount:int64 = GiftOnchainSaleTransaction;
 
 //@description Returns a transaction that must be sent from the TON wallet of the current user to put an upgraded gift for which upgradedGift.uses_onchain_resale is true
 //-up for sale, or to change the price of a gift for which giftResaleParameters.is_fixed_onchain is true; can be used only if getOption("can_use_ton_wallet").
@@ -17086,8 +17133,10 @@ setGiftResalePrice received_gift_id:string price:GiftResalePrice = Ok;
 //@order Order in which the results will be sorted
 //@for_crafting Pass true to get only gifts suitable for crafting
 //@for_stars Pass true to get gifts that can be bought using Telegram Stars.
-//-If none of for_stars, for_grams, and for_fragment is true, then gifts that can be bought using Telegram Stars or TON Grams are returned, except gifts sold on-chain
-//@for_grams Pass true to get gifts that can be bought using TON Grams, including gifts sold on-chain using a fixed price sale contract
+//-If none of for_stars, for_grams, and for_fragment is true, then gifts that can be bought using Telegram Stars or TON Grams are returned, except gifts sold on-chain.
+//-The filter must be shown only if getOption("show_gift_resale_star_filter") is true and must be selected by default if getOption("select_gift_resale_star_filter_by_default") is true
+//@for_grams Pass true to get gifts that can be bought using TON Grams, including gifts sold on-chain using a fixed price sale contract.
+//-The filter must be shown only if getOption("show_gift_resale_gram_filter") is true and must be selected by default if getOption("select_gift_resale_gram_filter_by_default") is true
 //@for_fragment Pass true to get gifts sold on-chain on Fragment; can be true only if getOption("can_buy_onchain_gifts") is true. Must be false if for_crafting is true
 //@attributes Attributes used to filter received gifts. If multiple attributes of the same type are specified, then all of them are allowed.
 //-If none attributes of specific type are specified, then all values for this attribute type are allowed
