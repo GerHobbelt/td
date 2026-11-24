@@ -7,6 +7,7 @@
 #include "td/telegram/MessagesManager.h"
 
 #include "td/telegram/AccountManager.h"
+#include "td/telegram/AiComposeStyle.hpp"
 #include "td/telegram/AuthManager.h"
 #include "td/telegram/BackgroundInfo.hpp"
 #include "td/telegram/BlockListId.h"
@@ -3067,6 +3068,7 @@ void MessagesManager::Dialog::store(StorerT &storer) const {
   bool has_background = background_info.is_valid();
   bool has_business_bot_manage_bar = business_bot_manage_bar != nullptr;
   bool has_ephemeral_message_ids = !ephemeral_message_ids.empty();
+  bool has_ai_compose_style = ai_compose_style != nullptr;
   BEGIN_STORE_FLAGS();
   STORE_FLAG(has_draft_message);
   STORE_FLAG(has_last_database_message);
@@ -3165,6 +3167,7 @@ void MessagesManager::Dialog::store(StorerT &storer) const {
     STORE_FLAG(need_repair_unread_poll_vote_count);
     STORE_FLAG(has_ephemeral_message_ids);  // 25
     STORE_FLAG(has_welcome_messages);
+    STORE_FLAG(has_ai_compose_style);
     END_STORE_FLAGS();
   }
 
@@ -3297,6 +3300,9 @@ void MessagesManager::Dialog::store(StorerT &storer) const {
     }
     store(stored_data, storer);
   }
+  if (has_ai_compose_style) {
+    store(ai_compose_style, storer);
+  }
 }
 
 // do not forget to resolve dialog dependencies including dependencies of last_message
@@ -3350,6 +3356,7 @@ void MessagesManager::Dialog::parse(ParserT &parser) {
   bool has_background = false;
   bool has_business_bot_manage_bar = false;
   bool has_ephemeral_message_ids = false;
+  bool has_ai_compose_style = false;
   BEGIN_PARSE_FLAGS();
   PARSE_FLAG(has_draft_message);
   PARSE_FLAG(has_last_database_message);
@@ -3448,6 +3455,7 @@ void MessagesManager::Dialog::parse(ParserT &parser) {
     PARSE_FLAG(need_repair_unread_poll_vote_count);
     PARSE_FLAG(has_ephemeral_message_ids);
     PARSE_FLAG(has_welcome_messages);
+    PARSE_FLAG(has_ai_compose_style);
     END_PARSE_FLAGS();
   }
 
@@ -3627,6 +3635,9 @@ void MessagesManager::Dialog::parse(ParserT &parser) {
         ephemeral_message_ids.emplace(it.first, EphemeralMessageInfo{it.second, max_ephemeral_message_num++});
       }
     }
+  }
+  if (has_ai_compose_style) {
+    parse(ai_compose_style, parser);
   }
 
   (void)legacy_know_can_report_spam;
@@ -13090,6 +13101,7 @@ void MessagesManager::on_get_dialogs(FolderId folder_id, vector<tl_object_ptr<te
       }
     }
 
+    set_dialog_ai_compose_style(d, get_draft_message_ai_compose_style(dialog->draft_));
     need_update_dialog_pos |=
         update_dialog_draft_message(d, get_draft_message(td_, std::move(dialog->draft_)), true, false, true, false);
     if (is_new) {
@@ -17604,7 +17616,7 @@ td_api::object_ptr<td_api::chat> MessagesManager::get_chat_object(const Dialog *
       td_->dialog_manager_->get_dialog_emoji_status_object(d->dialog_id), get_chat_background_object(d),
       get_dialog_chat_theme_object(d), get_chat_action_bar_object(d), get_business_bot_manage_bar_object(d),
       get_video_chat_object(d), get_chat_join_requests_info_object(d), d->reply_markup_message_id.get(),
-      std::move(draft_message), d->client_data);
+      std::move(draft_message), get_text_composition_parameters_object(d->ai_compose_style), d->client_data);
 }
 
 td_api::object_ptr<td_api::chat> MessagesManager::get_chat_object(DialogId dialog_id, const char *source) {
@@ -27521,6 +27533,21 @@ void MessagesManager::send_update_chat_draft_message(Dialog *d) {
   }
 }
 
+void MessagesManager::send_update_chat_text_composition_parameters(const Dialog *d) {
+  if (td_->auth_manager_->is_bot()) {
+    return;
+  }
+
+  CHECK(d != nullptr);
+  LOG_CHECK(d->is_update_new_chat_sent) << "Wrong " << d->dialog_id
+                                        << " in send_update_chat_text_composition_parameters";
+  on_dialog_updated(d->dialog_id, "send_update_chat_text_composition_parameters");
+  send_closure(G()->td(), &Td::send_update,
+               td_api::make_object<td_api::updateChatTextCompositionParameters>(
+                   get_chat_id_object(d->dialog_id, "updateChatTextCompositionParameters"),
+                   get_text_composition_parameters_object(d->ai_compose_style)));
+}
+
 void MessagesManager::send_update_last_message_if_needed(const Dialog *d, const Message *m, const char *source) const {
   if (m->message_id == d->last_message_id) {
     send_update_chat_last_message_impl(d, source);
@@ -28646,7 +28673,9 @@ void MessagesManager::on_update_dialog_draft_message(
   auto d = get_dialog_force(dialog_id, "on_update_dialog_draft_message");
   if (d == nullptr) {
     LOG(INFO) << "Ignore update chat draft in unknown " << dialog_id;
-    if (draft_message != nullptr && draft_message->get_id() != telegram_api::draftMessageEmpty::ID) {
+    if (draft_message != nullptr &&
+        (draft_message->get_id() != telegram_api::draftMessageEmpty::ID ||
+         static_cast<const telegram_api::draftMessageEmpty *>(draft_message.get())->ai_style_ != nullptr)) {
       if (!td_->dialog_manager_->have_input_peer(dialog_id, false, AccessRights::Read)) {
         LOG(ERROR) << "Have no read access to " << dialog_id << " to repair chat draft message";
       } else {
@@ -28672,6 +28701,7 @@ void MessagesManager::on_update_dialog_draft_message(
     }
   }
 
+  auto ai_compose_style = get_draft_message_ai_compose_style(draft_message);
   auto new_draft_message = get_draft_message(td_, std::move(draft_message));
   if (top_thread_message_id.is_valid()) {
     auto message_topic = MessageTopic::autodetect(td_, dialog_id, top_thread_message_id);
@@ -28694,6 +28724,7 @@ void MessagesManager::on_update_dialog_draft_message(
     return;
   }
 
+  set_dialog_ai_compose_style(d, std::move(ai_compose_style));
   update_dialog_draft_message(d, std::move(new_draft_message), true, true, true, false);
 }
 
@@ -28717,6 +28748,74 @@ bool MessagesManager::update_dialog_draft_message(Dialog *d, unique_ptr<DraftMes
     return true;
   }
   return false;
+}
+
+void MessagesManager::set_dialog_ai_compose_style(Dialog *d, unique_ptr<AiComposeStyle> &&ai_compose_style) {
+  CHECK(d != nullptr);
+  if (td_->auth_manager_->is_bot()) {
+    return;
+  }
+  pending_dialog_ai_compose_style_generations_.erase(d->dialog_id);
+  if (ai_compose_style != nullptr && ai_compose_style->need_tone_name()) {
+    if (d->ai_compose_style != nullptr) {
+      ai_compose_style->copy_tone_name_if_same(*d->ai_compose_style);
+    }
+    if (ai_compose_style->need_tone_name()) {
+      auto generation = ++current_ai_compose_style_generation_;
+      pending_dialog_ai_compose_style_generations_[d->dialog_id] = generation;
+      auto tone_id = ai_compose_style->get_tone_id();
+      auto tone_access_hash = ai_compose_style->get_tone_access_hash();
+      auto promise =
+          PromiseCreator::lambda([actor_id = actor_id(this), dialog_id = d->dialog_id, generation,
+                                  ai_compose_style = std::move(ai_compose_style)](Result<string> r_tone_name) mutable {
+            send_closure(actor_id, &MessagesManager::on_get_ai_compose_style_tone_name, dialog_id, generation,
+                         std::move(ai_compose_style), std::move(r_tone_name));
+          });
+      td_->translation_manager_->get_ai_compose_tone_name(tone_id, tone_access_hash, std::move(promise));
+      return;
+    }
+  }
+  do_set_dialog_ai_compose_style(d, std::move(ai_compose_style));
+}
+
+void MessagesManager::on_get_ai_compose_style_tone_name(DialogId dialog_id, uint64 generation,
+                                                        unique_ptr<AiComposeStyle> &&ai_compose_style,
+                                                        Result<string> r_tone_name) {
+  if (G()->close_flag()) {
+    return;
+  }
+  auto it = pending_dialog_ai_compose_style_generations_.find(dialog_id);
+  if (it == pending_dialog_ai_compose_style_generations_.end() || it->second != generation) {
+    return;
+  }
+  pending_dialog_ai_compose_style_generations_.erase(it);
+  if (r_tone_name.is_ok()) {
+    ai_compose_style->set_tone_name(r_tone_name.move_as_ok());
+  } else {
+    LOG(INFO) << "Failed to get name of AI compose tone in " << dialog_id << ": " << r_tone_name.error();
+  }
+  do_set_dialog_ai_compose_style(get_dialog(dialog_id), std::move(ai_compose_style));
+}
+
+void MessagesManager::on_update_dialog_ai_compose_style(DialogId dialog_id,
+                                                        unique_ptr<AiComposeStyle> &&ai_compose_style) {
+  if (G()->close_flag()) {
+    return;
+  }
+  auto d = get_dialog_force(dialog_id, "on_update_dialog_ai_compose_style");
+  if (d == nullptr) {
+    return;
+  }
+  set_dialog_ai_compose_style(d, std::move(ai_compose_style));
+}
+
+void MessagesManager::do_set_dialog_ai_compose_style(Dialog *d, unique_ptr<AiComposeStyle> &&ai_compose_style) {
+  CHECK(d != nullptr);
+  if (d->ai_compose_style == ai_compose_style) {
+    return;
+  }
+  d->ai_compose_style = std::move(ai_compose_style);
+  send_update_chat_text_composition_parameters(d);
 }
 
 void MessagesManager::clear_dialog_draft_by_sent_message(Dialog *d, const Message *m, bool need_update_dialog_pos) {
@@ -35614,6 +35713,7 @@ void MessagesManager::on_get_channel_difference(DialogId dialog_id, int32 reques
         set_dialog_is_marked_as_unread(d, is_marked_as_unread);
       }
 
+      set_dialog_ai_compose_style(d, get_draft_message_ai_compose_style(dialog->draft_));
       update_dialog_draft_message(d, get_draft_message(td_, std::move(dialog->draft_)), true, false, true, false);
 
       on_get_channel_dialog(dialog_id, MessageId(ServerMessageId(dialog->top_message_)),
