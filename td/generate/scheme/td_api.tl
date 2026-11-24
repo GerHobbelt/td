@@ -306,7 +306,7 @@ passwordState has_password:Bool password_hint:string has_recovery_email_address:
 recoveryEmailAddress recovery_email_address:string = RecoveryEmailAddress;
 
 
-//@description Contains information about the availability of a temporary password, which can be used for payments and withdrawal of upgraded gifts
+//@description Contains information about the availability of a temporary password
 //@has_password True, if a temporary password is available
 //@valid_for Time left before the temporary password expires, in seconds
 temporaryPasswordState has_password:Bool valid_for:int32 = TemporaryPasswordState;
@@ -887,6 +887,77 @@ botMenuButton text:string url:string = BotMenuButton;
 //@is_restricted True, if access to the bot is restricted to its owner and selected users
 //@added_user_ids Identifiers of the users who can use the bot in addition to the owner of the bot
 botAccessSettings is_restricted:Bool added_user_ids:vector<int53> = BotAccessSettings;
+
+
+//@class BotCallbackQueryMode @description Describes how callback queries are received by a bot
+
+//@description Callback queries are always received in updateNewCallbackQuery; the message with the button can be inaccessible to the bot
+botCallbackQueryModeDefault = BotCallbackQueryMode;
+
+//@description Callback queries are received in updateNewInlineCallbackQuery instead of updateNewCallbackQuery if the message with the button is inaccessible to the bot.
+//-Rarely, the message can still be inaccessible to the bot in updateNewCallbackQuery
+botCallbackQueryModeAuto = BotCallbackQueryMode;
+
+//@description Callback queries are always received in updateNewInlineCallbackQuery instead of updateNewCallbackQuery
+botCallbackQueryModeInline = BotCallbackQueryMode;
+
+
+//@class BotSetting @description Describes a setting of a bot
+
+//@description A setting for managing whether the bot supports inline queries @is_inline True, if the bot supports inline queries
+botSettingIsInline is_inline:Bool = BotSetting;
+
+//@description A setting for managing the placeholder for inline queries to the bot
+//@placeholder Placeholder for inline queries (displayed in the application input field); pass an empty string to use the default placeholder
+botSettingInlineQueryPlaceholder placeholder:string = BotSetting;
+
+//@description A setting for managing whether the location of the user is expected to be sent with every inline query to the bot
+//@need_location True, if the location of the user is expected to be sent with every inline query to the bot
+botSettingNeedLocation need_location:Bool = BotSetting;
+
+//@description A setting for managing the share of chosen inline query results that are received by the bot in updateNewChosenInlineResult
+//@per_mille The number of chosen inline query results that are received by the bot for each 1000 chosen results; 0-1000
+botSettingInlineFeedback per_mille:int32 = BotSetting;
+
+//@description A setting for managing whether the bot can be invited to basic group and supergroup chats
+//@can_join_groups True, if the bot can be invited to basic group and supergroup chats
+botSettingCanJoinGroups can_join_groups:Bool = BotSetting;
+
+//@description A setting for managing whether the bot can read all messages in basic group or supergroup chats and not just those addressed to the bot
+//@can_read_all_group_messages True, if the bot can read all messages in basic group or supergroup chats and not just those addressed to the bot
+botSettingCanReadAllGroupMessages can_read_all_group_messages:Bool = BotSetting;
+
+//@description A setting for managing whether the bot supports connection to user accounts for chat automation
+//@can_connect_to_business True, if the bot supports connection to user accounts for chat automation
+botSettingCanConnectToBusiness can_connect_to_business:Bool = BotSetting;
+
+//@description A setting for managing whether the bot can manage other bots @can_manage_bots True, if the bot can manage other bots
+botSettingCanManageBots can_manage_bots:Bool = BotSetting;
+
+//@description A setting for managing whether the bot can be queried by username from any non-secret chat
+//@supports_guest_queries True, if the bot can be queried by username from any non-secret chat
+botSettingSupportsGuestQueries supports_guest_queries:Bool = BotSetting;
+
+//@description A setting for managing whether the bot can be set as a guard bot in supergroup chats
+//@is_guard True, if the bot can be set as a guard bot in supergroup chats
+botSettingIsGuard is_guard:Bool = BotSetting;
+
+//@description A setting for managing whether the bot has topics @has_topics True, if the bot has topics
+botSettingHasTopics has_topics:Bool = BotSetting;
+
+//@description A setting for managing whether users can create and delete topics in the chat with the bot
+//@allows_users_to_create_topics True, if users can create and delete topics in the chat with the bot
+botSettingAllowsUsersToCreateTopics allows_users_to_create_topics:Bool = BotSetting;
+
+//@description A setting for managing whether topics of the bot are shown in a sidebar @has_topic_sidebar True, if the bot has topics, which are shown in a sidebar
+botSettingHasTopicSidebar has_topic_sidebar:Bool = BotSetting;
+
+//@description A setting for managing whether the bot can communicate with other bots in groups, private chats, and through business accounts
+//@can_communicate_with_bots True, if the bot can communicate with other bots in groups, private chats, and through business accounts
+botSettingCanCommunicateWithBots can_communicate_with_bots:Bool = BotSetting;
+
+//@description A setting for managing how callback queries are received by the bot @mode The new mode
+botSettingCallbackQueryMode mode:BotCallbackQueryMode = BotSetting;
 
 
 //@description Describes parameters of verification that is provided by a bot
@@ -1598,7 +1669,7 @@ upgradedGiftOriginTransfer = UpgradedGiftOrigin;
 //@description The gift was bought from another user @price Price paid for the gift
 upgradedGiftOriginResale price:GiftResalePrice = UpgradedGiftOrigin;
 
-//@description The gift was assigned from the blockchain and isn't owned by the current user. The gift can't be transferred, resold, or withdrawn to the blockchain
+//@description The minted gift was linked to a user or a chat and isn't owned by the current user. The gift can't be transferred or resold
 upgradedGiftOriginBlockchain = UpgradedGiftOrigin;
 
 //@description The sender or receiver of the message has paid for the upgrade of the gift, which has been completed
@@ -1702,7 +1773,7 @@ upgradedGiftColors id:int64 model_custom_emoji_id:int64 symbol_custom_emoji_id:i
 //@last_send_date Point in time (Unix timestamp) when the gift was sent for the last time; for sold-out gifts only
 gift id:int64 publisher_chat_id:int53 sticker:sticker star_count:int53 default_sell_star_count:int53 upgrade_star_count:int53 upgrade_variant_count:int32 has_colors:Bool is_for_birthday:Bool is_premium:Bool auction_info:giftAuction next_send_date:int32 user_limits:giftPurchaseLimits overall_limits:giftPurchaseLimits background:giftBackground first_send_date:int32 last_send_date:int32 = Gift;
 
-//@description Describes an upgraded gift that can be transferred to another owner or transferred to the TON blockchain as an NFT
+//@description Describes an upgraded gift that can be transferred to another owner or minted as an NFT on the TON blockchain
 //@id Unique identifier of the gift
 //@regular_gift_id Unique identifier of the regular gift from which the gift was upgraded; may be 0 for a short period of time for old gifts from the database
 //@publisher_chat_id Identifier of the chat that published the gift; 0 if none
@@ -1716,12 +1787,13 @@ gift id:int64 publisher_chat_id:int53 sticker:sticker star_count:int53 default_s
 //@is_premium True, if the original gift could have been bought only by Telegram Premium subscribers
 //@is_theme_available True, if the gift can be used to set a theme in a chat
 //@used_theme_chat_id Identifier of the chat for which the gift is used to set a theme; 0 if none or the gift isn't owned by the current user
-//@host_id Identifier of the user or the chat to which the upgraded gift was assigned from the blockchain; may be null if none or unknown
+//@host_id Identifier of the user or the chat to which the minted gift is linked; may be null if none or unknown
 //@owner_id Identifier of the user or the chat that owns the upgraded gift; may be null if none or unknown
 //@owner_address Address of the gift NFT owner on the TON blockchain; may be empty if none.
 //-Append the address to getOption("ton_blockchain_explorer_url") to get a link with information about the address
 //@owner_name Name of the owner for the case when the owner identifier and address aren't known
-//@gift_address Address of the gift NFT on the TON blockchain; may be empty if none. Append the address to getOption("ton_blockchain_explorer_url") to get a link with information about the address
+//@gift_address Address of the gift NFT on the TON blockchain; empty if the gift isn't minted.
+//-Append the address to getOption("ton_blockchain_explorer_url") to get a link with information about the address
 //@can_be_ton_wallet_card_background True, if the gift NFT can be used as background_nft_address in setTonWalletCardStickers
 //@model Model of the upgraded gift
 //@symbol Symbol of the upgraded gift
@@ -1819,8 +1891,8 @@ giftOnchainSaleTransactionFixedPrice sale_address:string messages:vector<tonWall
 //@drop_original_details_star_count Number of Telegram Stars that must be paid to drop the original details of the upgraded gift; 0 if not available
 //@next_transfer_date Point in time (Unix timestamp) when the gift can be transferred to another owner; can be in the past; 0 if the gift can be transferred immediately or transfer isn't possible
 //@next_resale_date Point in time (Unix timestamp) when the gift can be resold to another user; can be in the past; 0 if the gift can't be resold; only for the receiver of the gift
-//@export_date Point in time (Unix timestamp) when the gift can be transferred to the TON blockchain as an NFT; can be in the past
-upgradeGiftResult gift:upgradedGift received_gift_id:string is_saved:Bool can_be_transferred:Bool transfer_star_count:int53 drop_original_details_star_count:int53 next_transfer_date:int32 next_resale_date:int32 export_date:int32 = UpgradeGiftResult;
+//@mint_date Point in time (Unix timestamp) when the gift can be minted as an NFT; can be in the past
+upgradeGiftResult gift:upgradedGift received_gift_id:string is_saved:Bool can_be_transferred:Bool transfer_star_count:int53 drop_original_details_star_count:int53 next_transfer_date:int32 next_resale_date:int32 mint_date:int32 = UpgradeGiftResult;
 
 
 //@class CraftGiftResult @description Contains result of gift crafting
@@ -1949,11 +2021,10 @@ sentGiftUpgraded gift:upgradedGift = SentGift;
 //@next_transfer_date Point in time (Unix timestamp) when the gift can be transferred to another owner; can be in the past;
 //-0 if the gift can be transferred immediately or transfer isn't possible; only for the receiver of the gift
 //@next_resale_date Point in time (Unix timestamp) when the gift can be resold to another user; can be in the past; 0 if the gift can't be resold; only for the receiver of the gift
-//@export_date Point in time (Unix timestamp) when the upgraded gift can be transferred to the TON blockchain as an NFT; can be in the past; 0 if NFT export isn't possible;
-//-only for the receiver of the gift
+//@mint_date Point in time (Unix timestamp) when the upgraded gift can be minted as an NFT; can be in the past; 0 if the gift can't be minted; only for the receiver of the gift
 //@prepaid_upgrade_hash If non-empty, then the user can pay for an upgrade of the gift using buyGiftUpgrade
 //@craft_date Point in time (Unix timestamp) when the gift can be used to craft another gift; can be in the past; only for the receiver of the gift
-receivedGift received_gift_id:string sender_id:MessageSender text:formattedText unique_gift_number:int32 is_private:Bool is_saved:Bool is_pinned:Bool can_be_upgraded:Bool can_be_transferred:Bool can_be_deleted:Bool was_refunded:Bool date:int32 gift:SentGift collection_ids:vector<int32> sell_star_count:int53 prepaid_upgrade_star_count:int53 is_upgrade_separate:Bool transfer_star_count:int53 drop_original_details_star_count:int53 next_transfer_date:int32 next_resale_date:int32 export_date:int32 prepaid_upgrade_hash:string craft_date:int32 = ReceivedGift;
+receivedGift received_gift_id:string sender_id:MessageSender text:formattedText unique_gift_number:int32 is_private:Bool is_saved:Bool is_pinned:Bool can_be_upgraded:Bool can_be_transferred:Bool can_be_deleted:Bool was_refunded:Bool date:int32 gift:SentGift collection_ids:vector<int32> sell_star_count:int53 prepaid_upgrade_star_count:int53 is_upgrade_separate:Bool transfer_star_count:int53 drop_original_details_star_count:int53 next_transfer_date:int32 next_resale_date:int32 mint_date:int32 prepaid_upgrade_hash:string craft_date:int32 = ReceivedGift;
 
 //@description Represents a list of gifts received by a user or a chat
 //@total_count The total number of received gifts
@@ -2556,7 +2627,8 @@ tonWalletTransactionTypeTransfer amount:int64 is_gasless:Bool comment:string is_
 //@is_comment_encrypted True, if the comment is encrypted and must be decrypted using the user's private key
 tonWalletTransactionTypeNftTransfer nft:tonNft is_outgoing:Bool comment:string is_comment_encrypted:Bool = TonWalletTransactionType;
 
-//@description A Telegram gift was minted as a TON NFT or was transferred from Telegram to the wallet or back; peer details aren't available for the transaction
+//@description A Telegram gift was minted as a TON NFT directly to the wallet, or a minted gift was linked to or unlinked from a Telegram account;
+//-peer details aren't available for the transaction
 //@nft The minted or transferred NFT
 //@is_outgoing True, if the transfer is from the wallet to Telegram
 //@is_saved True, if the gift was displayed on the current user's profile page before or after the transfer
@@ -6452,9 +6524,9 @@ messageGift gift:gift sender_id:MessageSender receiver_id:MessageSender received
 //@next_transfer_date Point in time (Unix timestamp) when the gift can be transferred to another owner; can be in the past;
 //-0 if the gift can be transferred immediately or transfer isn't possible; only for the receiver of the gift
 //@next_resale_date Point in time (Unix timestamp) when the gift can be resold to another user; can be in the past; 0 if the gift can't be resold; only for the receiver of the gift
-//@export_date Point in time (Unix timestamp) when the gift can be transferred to the TON blockchain as an NFT; can be in the past; 0 if NFT export isn't possible; only for the receiver of the gift
+//@mint_date Point in time (Unix timestamp) when the gift can be minted as an NFT; can be in the past; 0 if the gift can't be minted; only for the receiver of the gift
 //@craft_date Point in time (Unix timestamp) when the gift can be used to craft another gift; can be in the past; only for the receiver of the gift
-messageUpgradedGift gift:upgradedGift sender_id:MessageSender receiver_id:MessageSender origin:UpgradedGiftOrigin received_gift_id:string text:formattedText is_private:Bool is_saved:Bool can_be_transferred:Bool was_transferred:Bool transfer_star_count:int53 drop_original_details_star_count:int53 next_transfer_date:int32 next_resale_date:int32 export_date:int32 craft_date:int32 = MessageContent;
+messageUpgradedGift gift:upgradedGift sender_id:MessageSender receiver_id:MessageSender origin:UpgradedGiftOrigin received_gift_id:string text:formattedText is_private:Bool is_saved:Bool can_be_transferred:Bool was_transferred:Bool transfer_star_count:int53 drop_original_details_star_count:int53 next_transfer_date:int32 next_resale_date:int32 mint_date:int32 craft_date:int32 = MessageContent;
 
 //@description A gift whose purchase, upgrade, or transfer was refunded
 //@gift The gift
@@ -6485,7 +6557,8 @@ messageUpgradedGiftPurchaseOfferRejected gift:upgradedGift price:GiftResalePrice
 //@gram_amount The price offered for the gift, in the smallest units of TON Grams; the owner of the gift receives the full price if the offer is accepted
 //@fee_basis_points The fee paid by the buyer in addition to the price, in basis points; 1 basis point is 0.01%
 //@expiration_date Point in time (Unix timestamp) when the offer will expire or has expired
-messageUpgradedGiftOnchainPurchaseOffer gift:upgradedGift is_buyer:Bool state:GiftOnchainPurchaseOfferState offer_address:string gram_amount:int64 fee_basis_points:int32 expiration_date:int32 = MessageContent;
+//@offer_message_id Identifier of the message with the offer if this message was received after the offer has ended; otherwise, 0. May be an identifier of a deleted message
+messageUpgradedGiftOnchainPurchaseOffer gift:upgradedGift is_buyer:Bool state:GiftOnchainPurchaseOfferState offer_address:string gram_amount:int64 fee_basis_points:int32 expiration_date:int32 offer_message_id:int53 = MessageContent;
 
 //@description Paid messages were refunded @message_count The number of refunded messages @star_count The number of refunded Telegram Stars
 messagePaidMessagesRefunded message_count:int32 star_count:int53 = MessageContent;
@@ -12833,7 +12906,7 @@ resetPassword = ResetPasswordResult;
 //@description Cancels the reset of the 2-step verification password. The method can be called if passwordState.pending_reset_date > 0
 cancelPasswordReset = Ok;
 
-//@description Creates a new temporary password for processing payments and withdrawal of upgraded gifts
+//@description Creates a new temporary password
 //@password The 2-step verification password of the current user
 //@valid_for Time during which the temporary password will be valid, in seconds; must be between 60 and 86400
 createTemporaryPassword password:string valid_for:int32 = TemporaryPasswordState;
@@ -12885,7 +12958,7 @@ getMessageLocally chat_id:int53 message_id:int53 = Message;
 //-the giveaway message for messageGiveawayCompleted, the checklist message for messageChecklistTasksDone and messageChecklistTasksAdded, the message with suggested post information
 //-for messageSuggestedPostApprovalFailed, messageSuggestedPostApproved, messageSuggestedPostDeclined, messageSuggestedPostPaid, and messageSuggestedPostRefunded,
 //-the message with the regular gift that was upgraded for messageUpgradedGift with origin of the type upgradedGiftOriginUpgrade,
-//-the message with the gift purchase offer for messageUpgradedGiftPurchaseOfferRejected,
+//-the message with the gift purchase offer for messageUpgradedGiftPurchaseOfferRejected and messageUpgradedGiftOnchainPurchaseOffer,
 //-the message with the request to disable content protection for messageChatHasProtectedContentToggled,
 //-the message with the poll for messagePollOptionAdded and messagePollOptionDeleted,
 //-and the topic creation message for topic messages without a non-bundled replied-to message. Returns a 404 error if the message doesn't exist
@@ -13681,8 +13754,8 @@ recognizeSpeech chat_id:int53 message_id:int53 = Ok;
 //@is_good Pass true if the speech recognition is good
 rateSpeechRecognition chat_id:int53 message_id:int53 is_good:Bool = Ok;
 
-//@description Recognizes speech in an audio file and returns the recognized text. The file must be in OGG format with the Opus codec and must have a size of up to 1 MB.
-//-The same rules as for recognizeSpeech apply to the Telegram Premium requirement and speech recognition trial; must not be used in secret chats
+//@description Recognizes speech in an audio file and returns the recognized text; can be used only if getOption("can_recognize_speech"); must not be used in secret chats.
+//-The file must be in OGG format with the Opus codec and must have a size of up to 1 MB
 //@audio_file The audio file
 //@recognition_id Unique identifier of the speech recognition, which will be used in updateSpeechRecognitionInFile to send partially recognized text; pass 0 if partial results aren't needed
 recognizeSpeechInFile audio_file:InputFile recognition_id:int64 = Text;
@@ -16810,6 +16883,11 @@ setManagedBotAccessSettings bot_user_id:int53 settings:botAccessSettings = Ok;
 //@user_ids Identifiers of the users to invite; 1-10 different users
 inviteUsersToBot bot_user_id:int53 user_ids:vector<int53> = Ok;
 
+//@description Changes settings of a bot. Can be called only if userTypeBot.can_be_edited == true
+//@bot_user_id Identifier of the target bot
+//@settings The new settings of the bot; settings that aren't specified remain unchanged
+setBotSettings bot_user_id:int53 settings:vector<BotSetting> = Ok;
+
 //@description Sets the name of a bot. Can be called only if userTypeBot.can_be_edited == true
 //@bot_user_id Identifier of the target bot
 //@language_code A two-letter ISO 639-1 language code. If empty, the name will be shown to all users for whose languages there is no dedicated name
@@ -17187,8 +17265,7 @@ buyGiftUpgrade owner_id:MessageSender prepaid_upgrade_hash:string star_count:int
 
 //@description Crafts a new gift from other gifts that will be permanently lost
 //@received_gift_ids Identifiers of the gifts to use for crafting. In the case of a successful craft, the resulting gift will have the number of the first gift.
-//-Consequently, unless getOption("can_craft_from_withdrawn_first_gift") is true, the first gift must not have been withdrawn to the TON blockchain as an NFT
-//-and must have an empty gift_address
+//-Consequently, unless getOption("can_craft_with_minted_first_gift") is true, the first gift must not be minted, which means it must have an empty gift_address
 craftGift received_gift_ids:vector<string> = CraftGiftResult;
 
 //@description Sends an upgraded gift to another user or channel chat
@@ -17317,17 +17394,17 @@ getUpgradedGift name:string = UpgradedGift;
 //@description Returns information about the value of an upgraded gift by its name @name Unique name of the upgraded gift
 getUpgradedGiftValueInfo name:string = UpgradedGiftValueInfo;
 
-//@description Returns a URL for upgraded gift withdrawal to the TON blockchain as an NFT; requires owner privileges for gifts owned by a chat.
+//@description Returns a URL for minting an upgraded gift as an NFT on the TON blockchain; requires owner privileges for gifts owned by a chat.
 //-The user must have a valid temporary password; see createTemporaryPassword
 //@received_gift_id Identifier of the gift
-getUpgradedGiftWithdrawalUrl received_gift_id:string = HttpUrl;
+getGiftMintingUrl received_gift_id:string = HttpUrl;
 
-//@description Withdraws an upgraded gift to the TON blockchain as an NFT directly to the TON wallet of the current user, which is created automatically if the user has no wallet yet;
-//-requires owner privileges for gifts owned by a chat. The user must have a valid temporary password; see createTemporaryPassword.
-//-The gift will be received by the wallet in a few seconds after the request succeeds
+//@description Mints an upgraded gift as an NFT on the TON blockchain and sends the NFT directly to the TON wallet of the current user, which is created automatically
+//-if the user has no wallet yet; requires owner privileges for gifts owned by a chat. The user must have a valid temporary password; see createTemporaryPassword.
+//-Minting is irreversible. The NFT will be received by the wallet in a few seconds after the request succeeds
 //@received_gift_id Identifier of the gift
-//@keep_on_profile Pass true to keep the gift displayed on the user's or the chat's profile page after withdrawal
-withdrawUpgradedGift received_gift_id:string keep_on_profile:Bool = Ok;
+//@keep_on_profile Pass true to keep the gift displayed on the user's or the chat's profile page after minting
+mintGift received_gift_id:string keep_on_profile:Bool = Ok;
 
 //@description Returns information needed to deposit an upgraded gift from the TON wallet of the current user to a Telegram account. Use sendTonWalletTransaction to complete the transfer of the gift.
 //-The gift will be received by the new owner with a message about the gift after the transfer is confirmed on the blockchain
