@@ -43,7 +43,6 @@ namespace td {
 // last_sent_i points to the last sent query in current chain.
 //
 void SequenceDispatcher::send_with_callback(NetQueryPtr query, ActorShared<NetQueryCallback> callback) {
-  cancel_timeout();
   query->debug("Waiting at SequenceDispatcher");
   auto query_weak_ref = query.get_weak();
   data_.push_back(Data{State::Start, std::move(query_weak_ref), std::move(query), std::move(callback), 0, 0, 0});
@@ -70,16 +69,10 @@ void SequenceDispatcher::try_resend_query(Data &data, NetQueryPtr query) {
   size_t pos = &data - &data_[0];
   CHECK(pos < data_.size());
   CHECK(data.state_ == State::Dummy);
+  CHECK(!data.callback_.empty());
   data.state_ = State::Wait;
   wait_cnt_++;
   auto token = pos + id_offset_;
-  // TODO: if query is ok, use NetQueryCallback::on_result
-  if (data.callback_.empty()) {
-    do_finish(data);
-    send_closure_later(G()->td(), &Td::on_result, std::move(query));
-    loop();
-    return;
-  }
   auto promise = PromiseCreator::lambda([&, self = actor_shared(this, token)](NetQueryPtr query) mutable {
     if (!query.empty()) {
       send_closure(std::move(self), &SequenceDispatcher::on_resend_ok, std::move(query));
@@ -129,29 +122,22 @@ void SequenceDispatcher::do_resend(Data &data) {
 void SequenceDispatcher::do_finish(Data &data) {
   CHECK(data.state_ == State::Dummy);
   data.state_ = State::Finish;
-  if (!parent_.empty()) {
-    send_closure(parent_, &Parent::on_result);
-  }
 }
 
 void SequenceDispatcher::on_result(NetQueryPtr query) {
-  // check_timeout can call loop(), which can remove finished queries from the beginning of data_,
-  // so the queries must be addressed by their tokens instead of references or positions
-  data_from_token();
-  auto token = narrow_cast<size_t>(get_link_token());
+  auto &data = data_from_token();
+  size_t pos = &data - &data_[0];
+  CHECK(pos < data_.size());
 
   if (query->last_timeout_ != 0) {
-    for (auto next_token = token + 1; next_token - id_offset_ < data_.size(); next_token++) {
-      auto &next_data = data_[next_token - id_offset_];
-      next_data.total_timeout_ += query->last_timeout_;
-      next_data.last_timeout_ = query->last_timeout_;
-      check_timeout(next_data);
+    for (auto i = pos + 1; i < data_.size(); i++) {
+      data_[i].total_timeout_ += query->last_timeout_;
+      data_[i].last_timeout_ = query->last_timeout_;
+      check_timeout(data_[i]);
     }
     query->last_timeout_ = 0;
   }
 
-  CHECK(token - id_offset_ < data_.size());
-  auto &data = data_[token - id_offset_];
   if (query->is_error() && (query->error().code() == NetQuery::ResendInvokeAfter ||
                             (query->error().code() == 400 && (query->error().message() == "MSG_WAIT_FAILED" ||
                                                               query->error().message() == "MSG_WAIT_TIMEOUT")))) {
@@ -200,10 +186,6 @@ void SequenceDispatcher::loop() {
   }
 
   try_shrink();
-
-  if (finish_i_ == data_.size() && !parent_.empty()) {
-    set_timeout_in(5);
-  }
 }
 
 void SequenceDispatcher::try_shrink() {
@@ -221,16 +203,6 @@ void SequenceDispatcher::try_shrink() {
     id_offset_ += finish_i_;
     finish_i_ = 0;
   }
-}
-
-void SequenceDispatcher::timeout_expired() {
-  if (finish_i_ != data_.size()) {
-    return;
-  }
-  CHECK(!parent_.empty());
-  set_timeout_in(1);
-  LOG(DEBUG) << "SequenceDispatcher ready to close";
-  send_closure(parent_, &Parent::ready_to_close);
 }
 
 void SequenceDispatcher::hangup() {
